@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mecha drills</title>
-<meta name="claude:search" content="A drawing practice app for Apple Pencil that scores ghosted lines, ellipses and perspective boxes, then builds toward drawing giant robots. A hangar mode teaches an original mecha in nine steps, from proportions and gesture through blocks, joints and armor to inked detail, with guides to trace using pressure-sensitive strokes. Tracks scores, practice minutes and a daily streak, in the spirit of Drawabox-style fundamentals drills.">
+<meta name="claude:search" content="A drawing practice app for Apple Pencil that scores ghosted lines, ellipses and perspective boxes, then builds toward drawing giant robots. A hangar mode teaches an original mecha in nine steps, from proportions and gesture through blocks, joints and armor to inked detail, with solid line-drawing guides and pencil tools: a light sketch pencil, a dark pressure-sensitive line pencil and a grey tone marker on a paper page. Tracks scores, practice minutes and a daily streak, in the spirit of Drawabox-style fundamentals drills.">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -78,8 +78,12 @@ button:disabled{opacity:.4}
 <button id="nextStep" class="pri">Next step &#9654;</button>
 <button id="guidesBtn" aria-pressed="true">Guides</button>
 <label>Fade <input id="opR" type="range" min="0.15" max="1" step="0.05"></label>
-<label>Pen <input id="sizeR" type="range" min="2" max="18" step="1"></label>
-<button id="eraBtn" aria-pressed="false">Eraser</button>
+<button class="tool" data-t="c">Sketch</button>
+<button class="tool" data-t="f">Line</button>
+<button class="tool" data-t="m">Tone</button>
+<button class="tool" data-t="e">Eraser</button>
+<label>Size <input id="sizeR" type="range" min="1" max="40" step="1"></label>
+<button id="skBtn" aria-pressed="true">Sketch layer</button>
 <button id="undoBtn">Undo</button>
 <button id="redoBtn">Redo</button>
 <button id="clearBtn">Clear</button>
@@ -95,7 +99,10 @@ button:disabled{opacity:.4}
 <style>
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--bg)}
 #stage canvas{position:absolute;left:0;top:0;touch-action:none}
-#g{pointer-events:none}
+#g,#l{pointer-events:none}
+#stage.paper{background:#eceae5}
+#grain{position:absolute;inset:0;pointer-events:none;display:none;background-size:128px 128px}
+#stage.paper #grain{display:block}
 #toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:15px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
 #toast.on{opacity:1}
 .ov{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 72%,transparent);padding:16px}
@@ -111,6 +118,8 @@ button:disabled{opacity:.4}
 </style>
 <canvas id="g"></canvas>
 <canvas id="k"></canvas>
+<canvas id="l"></canvas>
+<div id="grain"></div>
 <div id="toast"></div>
 
 <section id="prog" hidden>
@@ -169,7 +178,8 @@ button:disabled{opacity:.4}
 <script>
 {
 const $=s=>document.querySelector(s);
-const G=$('#g'),K=$('#k'),gx=G.getContext('2d'),kx=K.getContext('2d'),stage=$('#stage');
+const G=$('#g'),K=$('#k'),Lc=$('#l'),gx=G.getContext('2d'),kx=K.getContext('2d'),lx=Lc.getContext('2d'),stage=$('#stage');
+const HP={paper:'#eceae5',ink:'#25262a',sk:'#4a82d6',tone:'#5c6068',guide:'#2f7de1',accent:'#e5322d'};
 let W=0,Hh=0,DPR=1;
 const DRILLS=['lines','ellipses','boxes'];
 const REPS={lines:10,ellipses:8,boxes:3};
@@ -183,15 +193,15 @@ hangar:'',
 progress:''};
 
 const STEPS=[
-['Proportions','Before any pose, set the height. Draw one vertical line and tick it at the top of the head, shoulders, hips, knees and ground. The hips sit above the halfway mark: long legs and a small head set low are what make it read as a huge machine instead of a person.'],
+['Proportions','Before any pose, set the height. Draw one vertical line and tick it at the top of the head, shoulders, hips, knees and ground. The hips sit above the halfway mark: long legs and a small head set low are what make it read as a huge machine. Use the Sketch pencil for steps 1 to 7: light lines you can hide at the end.'],
 ['Gesture','Draw the red stick figure in loose single strokes: spine, shoulder line, hip line, then each limb with a dot at every joint. The dashed plumb line from the neck should land between the feet, or the machine looks like it is falling over.'],
-['Core first','Everything bolts onto the core, so draw the chest block first and biggest, wide at the shoulders. Then the pelvis under it, and a small head set low into the collar. Draw through: put in the back edges so each box is solid, like the Boxes drill.'],
+['Core first','Everything bolts onto the core, so draw the chest block first and biggest, wide at the shoulders. Then the pelvis under it, and a small head set low into the collar. The faint edges are the hidden back sides: sketch those too, so each box is solid, like the Boxes drill.'],
 ['Limbs','Each limb is two tapered boxes that follow the stick. Unlike a human, a mech gets bulkier toward the forearm and the shin, with thinner upper arms and thighs. Keep each box lined up with the red bone inside it.'],
 ['Joints','Put a cylinder wherever something rotates: shoulders, elbows, hips, knees. The axle points along the axis the limb swings around. Visible joints are what turn "a guy in armor" into a machine.'],
 ['Hands and feet','Hands start as one small box, like a mitten. Feet are long, low wedges, big enough to carry the weight. Plant both feet flat on the same ground.'],
 ['Weapons and gear','Hang the big pieces on the frame: shoulder blocks, hip plates, backpack, thrusters. Then fill four weapon slots, one per hand and one per shoulder, each on its own mount. Keep them mismatched: the lopsided loadout is the look.'],
-['Shape the armor','Stop tracing and start designing. Cut each block with flat, hard angles: slice a corner, taper an end, notch an edge. No curves. Stack plates so one overlaps the next, and leave the joints showing. The example at top left shows one block cut into plates.'],
-['Detail and ink','Details last, borrowed from real hardware: access panels, sensors, vents, thrusters, pistons at the joints. Keep them small so the machine reads as huge, cluster them near joints and leave the big plates clean. Press hard for the outline, light for panel lines. Then turn Guides off.']];
+['Shape the armor','Switch to the Line pencil. Stop tracing and start designing. Cut each block with flat, hard angles: slice a corner, taper an end, notch an edge. No curves. Stack plates so one overlaps the next, and leave the joints showing. The example at top left shows one block cut into plates.'],
+['Detail and ink','Details last, borrowed from real hardware: access panels, sensors, vents, thrusters, pistons at the joints. Keep them small so the machine reads as huge, cluster them near joints and leave the big plates clean. Press hard for the outline, light for panel lines, and block in the shadow sides with Tone. Then turn off Guides and Sketch layer.']];
 /* colours resolved from CSS */
 const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
 const C={};
@@ -202,7 +212,8 @@ colors();
 const KEY='mechaDrills.v1';
 let D={days:{},prefs:{},hangar:null};
 try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&typeof o==='object')D=Object.assign(D,o)}}catch(e){}
-D.prefs=Object.assign({mode:'lines',gE:'full',gB:'full',arch:'assault',size:6,guides:true,step:1,op:.6},D.prefs||{});
+D.prefs=Object.assign({mode:'lines',gE:'full',gB:'full',arch:'assault',size:6,guides:true,step:1,op:.6,tool:'c',showC:true,sz:{c:3,f:5,m:30}},D.prefs||{});
+if(!'cfme'.includes(D.prefs.tool))D.prefs.tool='c';
 D.prefs.step=Math.max(1,Math.min(STEPS.length,D.prefs.step|0||1));
 let saveT;
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}},400)}
@@ -357,17 +368,17 @@ function buildMech(arch,seed){const rn=rng32(seed),rr=(a,b)=>a+rn()*(b-a),A=ARCH
   else{Bx(7,frustum(v(x,top+.16,S.z),v(x,top+.7,S.z),.14,.14,.14,.14));Cy(7,cyl(v(x,top+.95,S.z),v(0,.35,1),.5,.14))}};
  const LH=pick(A.lh),sh=pick(A.sh).slice();if(rn()<.5)sh.reverse();
  hand(1,A.rh);hand(-1,LH);shoulder(1,sh[0]);shoulder(-1,sh[1]);
- const pr=p=>persp(rotP(v(p.x,p.y-3.7,p.z),yaw,pitch),Dd,Dd);
+ const pr=p=>{const c=rotP(v(p.x,p.y-3.7,p.z),yaw,pitch),q=persp(c,Dd,Dd);q.c=c;return q};
  const hp=pr(Hd),gy=Math.min(...anY)-.6,ky=(knY[0]+knY[1])/2;
  const lm=[['Top of head',6.98],['Shoulders',6.25],['Hips',3.85],['Knees',ky],['Ground',gy]].map(([n,y])=>({n,p:pr(v(0,y,0))}));
- return{bones:bones.map(([a,b])=>[pr(a),pr(b)]),joints:joints.map(pr),boxes:boxes.map(b=>({g:b.g,c:b.c,p:b.p.map(pr)})),cyls:cyls.map(c=>({g:c.g,a:c.a.map(pr),b:c.b.map(pr)})),head:hp,headR:dist(hp,pr(va(Hd,v(0,.3,0)))),lm,neck:pr(N)}}
-let Hs=[],hist=[],redo=[],tool='pen';
+ return{bones:bones.map(([a,b])=>[pr(a),pr(b)]),joints:joints.map(pr),boxes:boxes.map(b=>({g:b.g,c:b.c,p:b.p.map(pr)})),cyls:cyls.map(c=>({g:c.g,a:c.a.map(pr),b:c.b.map(pr)})),head:hp,headR:dist(hp,pr(va(Hd,v(0,.3,0)))),lm,neck:pr(N),Dd}}
+let Hs=[],hist=[],redo=[],tool=D.prefs.tool;
 function newSeed(){return (Math.random()*2147483647)|0}
 if(!D.hangar||typeof D.hangar.seed!=='number')D.hangar={seed:newSeed(),arch:D.prefs.arch,strokes:[]};
-try{Hs=(D.hangar.strokes||[]).map(s=>({w:s.w,p:s.p.map(a=>({x:a[0],y:a[1],p:a[2]}))}))}catch(e){Hs=[]}
-function saveH(){D.hangar.strokes=Hs.map(s=>({w:+s.w.toFixed(4),p:s.p.map(q=>[+q.x.toFixed(3),+q.y.toFixed(3),+q.p.toFixed(2)])}));save()}
+try{Hs=(D.hangar.strokes||[]).map(s=>({k:s.k||'f',w:s.w,p:s.p.map(a=>({x:a[0],y:a[1],p:a[2]}))}))}catch(e){Hs=[]}
+function saveH(){D.hangar.strokes=Hs.map(s=>({k:s.k,w:+s.w.toFixed(4),p:s.p.map(q=>[+q.x.toFixed(3),+q.y.toFixed(3),+q.p.toFixed(2)])}));save()}
 function pushHist(){hist.push(Hs.slice());if(hist.length>100)hist.shift()}
-function demo(st){useT(gx,false);const sc=Math.max(.7,Math.min(1.15,W/900));gx.save();gx.translate(16,14);gx.scale(sc,sc);gx.lineJoin='round';gx.lineCap='round';gx.strokeStyle=C.guide;gx.fillStyle=C.guide;gx.globalAlpha=1;
+function demo(st){useT(gx,false);const sc=Math.max(.7,Math.min(1.15,W/900));gx.save();gx.translate(16,14);gx.scale(sc,sc);gx.lineJoin='round';gx.lineCap='round';gx.strokeStyle=HP.guide;gx.fillStyle=HP.guide;gx.globalAlpha=1;
  const poly=(pts,w,close)=>{gx.lineWidth=w;gx.beginPath();pts.forEach(([x,y],i)=>i?gx.lineTo(x,y):gx.moveTo(x,y));if(close)gx.closePath();gx.stroke()};
  const plain=()=>{poly([[0,20],[60,20],[60,95],[0,95]],1.5,1);poly([[0,20],[18,0],[78,0],[60,20]],1.5,1);poly([[60,20],[78,0],[78,75],[60,95]],1.5,1)};
  const shaped=(h,m,l,det)=>{poly([[0,20],[18,0],[78,0],[78,52],[66,75],[48,95],[12,95],[0,78]],h,1);
@@ -378,32 +389,54 @@ function demo(st){useT(gx,false);const sc=Math.max(.7,Math.min(1.15,W/900));gx.s
  poly([[92,50],[116,50]],1.5,0);poly([[109,43],[116,50],[109,57]],1.5,0);
  gx.translate(130,0);if(st===8)shaped(1.5,1.5,1.5,false);else shaped(3.4,1.8,.9,true);
  gx.translate(-130,0);gx.font='13px system-ui,sans-serif';gx.textBaseline='top';gx.textAlign='left';gx.fillText(st===8?'Block to armor: flat cuts, stacked plates':'Heavy outline, light panels and vents',0,104);gx.restore()}
+const FACES=[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+function solidFaces(m,st){const out=[],cam=v(0,0,m.Dd),ctrOf=a=>vm(a.reduce((t,p)=>va(t,p.c),v(0,0,0)),1/a.length),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+ const front=(q,ctr)=>{const fc=ctrOf(q);let n=vc(vs(q[1].c,q[0].c),vs(q[2].c,q[0].c));if(dot(n,vs(fc,ctr))<0)n=vm(n,-1);const t=vs(cam,fc);return dot(n,t)>0?Math.hypot(t.x,t.y,t.z):0};
+ for(const b of m.boxes){if(b.g>st)continue;const ctr=ctrOf(b.p);for(const f of FACES){const q=f.map(i=>b.p[i]),d=front(q,ctr);if(d)out.push({d,q,g:b.g,c:b.c,e:null})}}
+ for(const c of m.cyls){if(c.g>st)continue;const n=c.a.length,ctr=ctrOf(c.a.concat(c.b)),ds=[];
+  for(const ring of [c.a,c.b]){const d=front(ring,ctr);if(d)out.push({d,q:ring,g:c.g,e:null})}
+  for(let i=0;i<n;i++){const j=(i+1)%n;ds.push(front([c.a[i],c.a[j],c.b[j],c.b[i]],ctr))}
+  for(let i=0;i<n;i++){if(!ds[i])continue;const j=(i+1)%n,e=[[c.a[i],c.a[j]],[c.b[i],c.b[j]]];if(!ds[(i+n-1)%n])e.push([c.a[i],c.b[i]]);if(!ds[j])e.push([c.a[j],c.b[j]]);out.push({d:ds[i],q:[c.a[i],c.a[j],c.b[j],c.b[i]],g:c.g,e})}}
+ return out.sort((a,b)=>b.d-a.d)}
 function drawMech(){clearG();if(W<10)return;const m=buildMech(D.hangar.arch,D.hangar.seed),st=D.prefs.step;
  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of [...m.boxes.flatMap(b=>b.p),...m.cyls.flatMap(c=>c.a.concat(c.b)),...m.joints,...m.lm.map(l=>l.p)]){if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y}
  T.s=Math.min(W*.88/(x1-x0),Hh*.9/(y1-y0));T.ox=W/2-(x0+x1)/2*T.s;T.oy=Hh/2-(y0+y1)/2*T.s;
  G.style.opacity=D.prefs.guides?D.prefs.op:0;
- useT(gx,true);const u=1/T.s;gx.lineCap='round';gx.lineJoin='round';gx.strokeStyle=C.guide;
- for(let g=3;g<=Math.min(st,7);g++){const on=g===st;gx.lineWidth=(on?2:1.1)*u;gx.globalAlpha=on?1:st>=8?.6:.42;gx.beginPath();
-  for(const b of m.boxes)if(b.g===g)for(const [i,j] of BE){gx.moveTo(b.p[i].x,b.p[i].y);gx.lineTo(b.p[j].x,b.p[j].y)}
-  for(const c of m.cyls)if(c.g===g){for(const ring of [c.a,c.b]){gx.moveTo(ring[0].x,ring[0].y);for(const p of ring)gx.lineTo(p.x,p.y);gx.closePath()}for(let i=0;i<16;i+=4){gx.moveTo(c.a[i].x,c.a[i].y);gx.lineTo(c.b[i].x,c.b[i].y)}}
+ useT(gx,true);const u=1/T.s;gx.lineCap='round';gx.lineJoin='round';
+ for(const f of solidFaces(m,st)){const on=f.g===st;gx.beginPath();f.q.forEach((q,i)=>i?gx.lineTo(q.x,q.y):gx.moveTo(q.x,q.y));gx.closePath();gx.globalAlpha=.92;gx.fillStyle=HP.paper;gx.fill();
+  gx.globalAlpha=on?1:st>=8?.85:.7;gx.lineWidth=(f.c&&st===3?3.2:on?2.2:1.3)*u;gx.strokeStyle=HP.guide;
+  if(f.e){gx.beginPath();for(const [a,b] of f.e){gx.moveTo(a.x,a.y);gx.lineTo(b.x,b.y)}}gx.stroke()}
+ if(st>=3&&st<=7){gx.strokeStyle=HP.guide;gx.lineWidth=u;gx.globalAlpha=.16;gx.beginPath();
+  for(const b of m.boxes)if(b.g<=st)for(const [i,j] of BE){gx.moveTo(b.p[i].x,b.p[i].y);gx.lineTo(b.p[j].x,b.p[j].y)}
+  for(const c of m.cyls)if(c.g<=st)for(const ring of [c.a,c.b]){gx.moveTo(ring[0].x,ring[0].y);for(const q of ring)gx.lineTo(q.x,q.y);gx.closePath()}
   gx.stroke()}
- if(st===3){gx.lineWidth=3.4*u;gx.globalAlpha=1;gx.beginPath();for(const b of m.boxes)if(b.c)for(const [i,j] of BE){gx.moveTo(b.p[i].x,b.p[i].y);gx.lineTo(b.p[j].x,b.p[j].y)}gx.stroke()}
- if(st>=2){const on=st===2;gx.strokeStyle=C.accent;gx.fillStyle=C.accent;gx.lineWidth=(on?3:2)*u;gx.globalAlpha=on?1:st>=8?.3:.45;gx.beginPath();for(const [a,b] of m.bones){gx.moveTo(a.x,a.y);gx.lineTo(b.x,b.y)}
+ if(st>=2&&st<=7){const on=st===2;gx.strokeStyle=HP.accent;gx.fillStyle=HP.accent;gx.lineWidth=(on?3:1.8)*u;gx.globalAlpha=on?1:.38;gx.beginPath();for(const [a,b] of m.bones){gx.moveTo(a.x,a.y);gx.lineTo(b.x,b.y)}
   gx.moveTo(m.head.x+m.headR,m.head.y);gx.arc(m.head.x,m.head.y,m.headR,0,Math.PI*2);gx.stroke();for(const j of m.joints){gx.beginPath();gx.arc(j.x,j.y,(on?5:3.5)*u,0,7);gx.fill()}
-  if(on){const gnd=m.lm[4].p;gx.strokeStyle=C.guide;gx.lineWidth=1.5*u;gx.setLineDash([6*u,6*u]);gx.beginPath();gx.moveTo(m.neck.x,m.neck.y);gx.lineTo(m.neck.x,gnd.y);gx.moveTo(x0,gnd.y);gx.lineTo(x1,gnd.y);gx.stroke();gx.setLineDash([])}}
- if(st===1){useT(gx,false);const S=p=>({x:p.x*T.s+T.ox,y:p.y*T.s+T.oy}),L=m.lm.map(l=>({n:l.n,p:S(l.p)})),hw=Math.min(W*.3,150);
-  gx.globalAlpha=1;gx.strokeStyle=C.accent;gx.lineWidth=3;gx.beginPath();gx.moveTo(L[0].p.x,L[0].p.y);gx.lineTo(L[4].p.x,L[4].p.y);gx.stroke();
-  gx.strokeStyle=C.guide;gx.fillStyle=C.guide;gx.lineWidth=2;gx.font='600 14px system-ui,sans-serif';gx.textBaseline='bottom';gx.textAlign='left';
+  if(on){const gnd=m.lm[4].p;gx.strokeStyle=HP.guide;gx.lineWidth=1.5*u;gx.setLineDash([6*u,6*u]);gx.beginPath();gx.moveTo(m.neck.x,m.neck.y);gx.lineTo(m.neck.x,gnd.y);gx.moveTo(x0,gnd.y);gx.lineTo(x1,gnd.y);gx.stroke();gx.setLineDash([])}}
+ if(st===1){useT(gx,false);const S=q=>({x:q.x*T.s+T.ox,y:q.y*T.s+T.oy}),L=m.lm.map(l=>({n:l.n,p:S(l.p)})),hw=Math.min(W*.3,150);
+  gx.globalAlpha=1;gx.strokeStyle=HP.accent;gx.lineWidth=3;gx.beginPath();gx.moveTo(L[0].p.x,L[0].p.y);gx.lineTo(L[4].p.x,L[4].p.y);gx.stroke();
+  gx.strokeStyle=HP.guide;gx.fillStyle=HP.guide;gx.lineWidth=2;gx.font='600 14px system-ui,sans-serif';gx.textBaseline='bottom';gx.textAlign='left';
   for(const l of L){gx.beginPath();gx.moveTo(l.p.x-hw,l.p.y);gx.lineTo(l.p.x+hw,l.p.y);gx.stroke();gx.fillText(l.n,l.p.x-hw,l.p.y-4)}
-  const hc=S(m.head);gx.strokeStyle=C.accent;gx.lineWidth=2;gx.beginPath();gx.arc(hc.x,hc.y,m.headR*T.s,0,7);gx.stroke();
-  const tot=L[4].p.y-L[0].p.y,leg=L[4].p.y-L[2].p.y;gx.fillStyle=C.accent;gx.textBaseline='middle';gx.fillText('Legs: '+Math.round(leg/tot*100)+'% of height',L[2].p.x+12,(L[2].p.y+L[4].p.y)/2)}
+  const hc=S(m.head);gx.strokeStyle=HP.accent;gx.lineWidth=2;gx.beginPath();gx.arc(hc.x,hc.y,m.headR*T.s,0,7);gx.stroke();
+  const tot=L[4].p.y-L[0].p.y,leg=L[4].p.y-L[2].p.y;gx.fillStyle=HP.accent;gx.textBaseline='middle';gx.fillText('Legs: '+Math.round(leg/tot*100)+'% of height',L[2].p.x+12,(L[2].p.y+L[4].p.y)/2)}
  if(st>=8)demo(st);
  gx.globalAlpha=1}
+/* pencil rendering: Sketch (c), Line (f), Tone (m) */
+function hSty(s,p){return s.k==='c'?[HP.sk,.5+.35*p,s.w*(.7+.4*p)]:[HP.ink,.4+.6*p,s.w*(.35+.9*p)]}
+function hStroke(ctx,s){const P=s.p;ctx.lineJoin='round';
+ if(s.k==='m'){ctx.strokeStyle=HP.tone;ctx.fillStyle=HP.tone;ctx.globalAlpha=.24;ctx.lineCap='round';ctx.lineWidth=s.w;ctx.beginPath();if(P.length===1){ctx.arc(P[0].x,P[0].y,s.w/2,0,7);ctx.fill()}else{ctx.moveTo(P[0].x,P[0].y);for(let i=1;i<P.length;i++)ctx.lineTo(P[i].x,P[i].y);ctx.stroke()}ctx.globalAlpha=1;return}
+ if(P.length===1){const [c,al,w]=hSty(s,P[0].p);ctx.fillStyle=c;ctx.globalAlpha=al;ctx.beginPath();ctx.arc(P[0].x,P[0].y,w/2,0,7);ctx.fill();ctx.globalAlpha=1;return}
+ const bk=i=>Math.round((P[i-1].p+P[i].p)*5)/10;ctx.lineCap='butt';let i=1;
+ while(i<P.length){const q=bk(i),[c,al,w]=hSty(s,q);ctx.strokeStyle=c;ctx.globalAlpha=al;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(P[i-1].x,P[i-1].y);while(i<P.length&&bk(i)===q){ctx.lineTo(P[i].x,P[i].y);i++}ctx.stroke()}
+ ctx.globalAlpha=1}
+function hRender(){useT(kx,true);for(const k of ['m','c','f']){if(k==='c'&&!D.prefs.showC)continue;for(const s of Hs)if(s.k===k)hStroke(kx,s)}}
+function clearL(){lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,Lc.width,Lc.height)}
+function liveDraw(){const b=cur.bb;lx.setTransform(DPR,0,0,DPR,0,0);lx.clearRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);useT(lx,true);hStroke(lx,cur.s)}
 function stepUI(){const st=D.prefs.step,[t,b]=STEPS[st-1];$('#stepLbl').textContent=`Step ${st} of ${STEPS.length}`;$('#prevStep').disabled=st<=1;$('#nextStep').disabled=st>=STEPS.length;
  const h=$('#hint');h.textContent='';const bEl=document.createElement('b');bEl.textContent=t+'. ';h.append(bEl,b);h.hidden=false}
 function setStep(n){D.prefs.step=Math.max(1,Math.min(STEPS.length,n));save();stepUI();drawMech();status()}
-function renderInk(){clearK();if(mode==='hangar'){for(const s of Hs)renderStroke(s,true)}else if(mode==='boxes'&&target&&target.strokes){for(const s of target.strokes)renderStroke(s,false)}}
-function eraseAt(x,y,c){const r=12/T.s,n=Hs.length;Hs=Hs.filter(s=>!s.p.some(q=>Math.hypot(q.x-x,q.y-y)<r+s.w/2));if(Hs.length!==n){c.removed+=n-Hs.length;renderInk()}}
+function renderInk(){clearK();if(mode==='hangar'){hRender()}else if(mode==='boxes'&&target&&target.strokes){for(const s of target.strokes)renderStroke(s,false)}}
+function eraseAt(x,y,c){const r=12/T.s,n=Hs.length;Hs=Hs.filter(s=>(s.k==='c'&&!D.prefs.showC)||!s.p.some(q=>Math.hypot(q.x-x,q.y-y)<r+s.w/2));if(Hs.length!==n){c.removed+=n-Hs.length;renderInk()}}
 function newFrame(){D.hangar={seed:newSeed(),arch:D.prefs.arch,strokes:[]};Hs=[];hist=[];redo=[];D.prefs.step=1;stepUI();drawMech();renderInk();save();status()}
 
 /* ---------- input ---------- */
@@ -412,8 +445,9 @@ function fingerLabel(){$('#fingerBtn').textContent=`Finger drawing: ${fingerOK?'
 function addPts(e){const r=K.getBoundingClientRect(),ce=e.getCoalescedEvents?e.getCoalescedEvents():[],list=ce.length?ce:[e];
  for(const ev of list){const x=ev.clientX-r.left,y=ev.clientY-r.top;let p=ev.pointerType==='pen'?(ev.pressure||0):.5;if(ev.pointerType==='pen'&&p<.05)p=.05;
   if(mode==='hangar'){const mx=(x-T.ox)/T.s,my=(y-T.oy)/T.s;if(cur.erase){eraseAt(mx,my,cur);continue}
-   const s=cur.s,last=s.p[s.p.length-1],q={x:mx,y:my,p};if(last&&Math.hypot(q.x-last.x,q.y-last.y)*T.s<.6)continue;s.p.push(q);if(last)seg(s,last,q,true)}
-  else{const last=cur.pts[cur.pts.length-1],q={x,y,p};if(last&&Math.hypot(x-last.x,y-last.y)<.6)continue;cur.pts.push(q);if(last)seg({k:'d',w:2.6},last,q,false)}}}
+   const s=cur.s,last=s.p[s.p.length-1],q={x:mx,y:my,p};if(last&&Math.hypot(q.x-last.x,q.y-last.y)*T.s<.6)continue;s.p.push(q);const pad=s.w*T.s+4,b=cur.bb;b[0]=Math.min(b[0],x-pad);b[1]=Math.min(b[1],y-pad);b[2]=Math.max(b[2],x+pad);b[3]=Math.max(b[3],y+pad);cur.dirty=1}
+  else{const last=cur.pts[cur.pts.length-1],q={x,y,p};if(last&&Math.hypot(x-last.x,y-last.y)<.6)continue;cur.pts.push(q);if(last)seg({k:'d',w:2.6},last,q,false)}}
+ if(cur&&cur.dirty){cur.dirty=0;liveDraw()}}
 K.addEventListener('pointerdown',e=>{
  if(e.pointerType==='pen'&&!sawPen){sawPen=true;fingerOK=false;fingerLabel()}
  if(e.pointerType==='touch'&&!fingerOK)return;
@@ -421,11 +455,11 @@ K.addEventListener('pointerdown',e=>{
  if(DRILLS.includes(mode)){if(phase==='summary')return;if(phase==='feedback'){clearTimeout(fbT);if(set.reps.length>=REPS[mode]){showSummary();return}newTarget()}}
  try{K.setPointerCapture(e.pointerId)}catch(err){}
  act();cur={id:e.pointerId,pts:[]};
- if(mode==='hangar'){cur.erase=tool==='eraser';if(cur.erase){pushHist();cur.removed=0}else cur.s={w:D.prefs.size/T.s,p:[]}}
+ if(mode==='hangar'){cur.erase=tool==='e';if(cur.erase){pushHist();cur.removed=0}else{cur.s={k:tool,w:D.prefs.sz[tool]/T.s,p:[]};cur.bb=[1e9,1e9,-1e9,-1e9]}}
  addPts(e)});
 K.addEventListener('pointermove',e=>{if(cur&&e.pointerId===cur.id)addPts(e)});
 function endPtr(e){if(!cur||e.pointerId!==cur.id)return;const c=cur;cur=null;act();
- if(mode==='hangar'){if(c.erase){if(!c.removed)hist.pop();else{redo=[];saveH()}}else if(c.s.p.length){if(c.s.p.length===1)renderStroke(c.s,true);pushHist();Hs.push(c.s);redo=[];saveH()}status();return}
+ if(mode==='hangar'){if(c.erase){if(!c.removed)hist.pop();else{redo=[];saveH()}}else if(c.s.p.length){pushHist();Hs.push(c.s);redo=[];saveH();renderInk();clearL()}status();return}
  if(c.pts.length<3){if(mode==='boxes')renderInk();else clearK();return}drillStroke(c.pts)}
 K.addEventListener('pointerup',endPtr);K.addEventListener('pointercancel',endPtr);
 for(const ev of ['touchstart','touchmove'])K.addEventListener(ev,e=>e.preventDefault(),{passive:false});
@@ -441,7 +475,8 @@ function setMode(m){mode=m;D.prefs.mode=m;save();
  $('#guideBtn').hidden=m==='lines';guideLabel();
  $('#hint').textContent=HINTS[m];$('#hint').hidden=!HINTS[m];
  $('#sum').hidden=true;$('#exp').hidden=true;$('#prog').hidden=m!=='progress';
- for(const c of [G,K])c.style.visibility=m==='progress'?'hidden':'visible';
+ for(const c of [G,K,Lc])c.style.visibility=m==='progress'?'hidden':'visible';
+ stage.classList.toggle('paper',m==='hangar');clearL();
  clearTimeout(fbT);
  if(DRILLS.includes(m)){if(!sets[m]||sets[m].done)startSet();else{set=sets[m];newTarget()}}
  else if(m==='hangar'){stepUI();drawMech();renderInk()}
@@ -474,15 +509,20 @@ const guidesBtn=$('#guidesBtn');guidesBtn.setAttribute('aria-pressed',String(D.p
 guidesBtn.addEventListener('click',()=>{D.prefs.guides=!D.prefs.guides;guidesBtn.setAttribute('aria-pressed',String(D.prefs.guides));save();drawMech()});
 $('#prevStep').addEventListener('click',()=>setStep(D.prefs.step-1));
 $('#nextStep').addEventListener('click',()=>setStep(D.prefs.step+1));
-const opR=$('#opR'),sizeR=$('#sizeR');opR.value=D.prefs.op;sizeR.value=D.prefs.size;
+const opR=$('#opR'),sizeR=$('#sizeR'),skBtn=$('#skBtn'),toolBtns=[...document.querySelectorAll('.tool')];opR.value=D.prefs.op;
+function setTool(t){tool=t;D.prefs.tool=t;for(const b of toolBtns)b.setAttribute('aria-pressed',String(b.dataset.t===t));sizeR.disabled=t==='e';if(t!=='e')sizeR.value=D.prefs.sz[t];if(t==='c'&&!D.prefs.showC){D.prefs.showC=true;skBtn.setAttribute('aria-pressed','true');if(mode==='hangar')renderInk()}save()}
+for(const b of toolBtns)b.addEventListener('click',()=>setTool(b.dataset.t));
+skBtn.setAttribute('aria-pressed',String(D.prefs.showC));
+skBtn.addEventListener('click',()=>{D.prefs.showC=!D.prefs.showC;skBtn.setAttribute('aria-pressed',String(D.prefs.showC));save();renderInk()});
+const grainTile=document.createElement('canvas');grainTile.width=grainTile.height=128;
+{const g=grainTile.getContext('2d'),im=g.createImageData(128,128),d=im.data;for(let i=0;i<d.length;i+=4){d[i]=236;d[i+1]=234;d[i+2]=229;d[i+3]=Math.random()<.45?0:Math.random()*130}g.putImageData(im,0,0);try{$('#grain').style.backgroundImage='url('+grainTile.toDataURL()+')'}catch(e){}}
 opR.addEventListener('input',()=>{D.prefs.op=+opR.value;save();if(D.prefs.guides)G.style.opacity=D.prefs.op});
-sizeR.addEventListener('input',()=>{D.prefs.size=+sizeR.value;save()});
-$('#eraBtn').addEventListener('click',e=>{tool=tool==='eraser'?'pen':'eraser';e.currentTarget.setAttribute('aria-pressed',String(tool==='eraser'))});
+sizeR.addEventListener('input',()=>{if(tool!=='e'){D.prefs.sz[tool]=+sizeR.value;save()}});
 $('#undoBtn').addEventListener('click',()=>{if(!hist.length)return;redo.push(Hs);Hs=hist.pop();renderInk();saveH();status()});
 $('#redoBtn').addEventListener('click',()=>{if(!redo.length)return;hist.push(Hs);Hs=redo.pop();renderInk();saveH();status()});
 $('#clearBtn').addEventListener('click',e=>{if(!Hs.length)return;confirm2(e.currentTarget,()=>{pushHist();Hs=[];redo=[];renderInk();saveH();status()})});
-$('#expBtn').addEventListener('click',()=>{const c=document.createElement('canvas');c.width=K.width;c.height=K.height;const x=c.getContext('2d');x.fillStyle=C.bg;x.fillRect(0,0,c.width,c.height);
- if(D.prefs.guides){x.globalAlpha=D.prefs.op;x.drawImage(G,0,0);x.globalAlpha=1}x.drawImage(K,0,0);
+$('#expBtn').addEventListener('click',()=>{const c=document.createElement('canvas');c.width=K.width;c.height=K.height;const x=c.getContext('2d');x.fillStyle=HP.paper;x.fillRect(0,0,c.width,c.height);
+ if(D.prefs.guides){x.globalAlpha=D.prefs.op;x.drawImage(G,0,0);x.globalAlpha=1}x.drawImage(K,0,0);x.save();x.scale(DPR,DPR);x.fillStyle=x.createPattern(grainTile,'repeat');x.fillRect(0,0,W,Hh);x.restore();
  try{$('#expImg').src=c.toDataURL('image/png');$('#exp').hidden=false}catch(err){flash('Export failed on this device.')}});
 $('#expClose').addEventListener('click',()=>{$('#exp').hidden=true});
 $('#resetBtn').addEventListener('click',e=>confirm2(e.currentTarget,()=>{D.days={};save();renderProg();status()}));
@@ -491,7 +531,7 @@ $('#resetBtn').addEventListener('click',e=>confirm2(e.currentTarget,()=>{D.days=
 function redraw(resized){colors();if(DRILLS.includes(mode)){if(resized&&phase==='draw')newTarget();else{drawTarget();renderInk()}}else if(mode==='hangar'){drawMech();renderInk()}}
 function resize(){const r=stage.getBoundingClientRect();if(Math.round(r.width)===Math.round(W)&&Math.round(r.height)===Math.round(Hh)&&DPR===Math.min(window.devicePixelRatio||1,3))return false;
  DPR=Math.min(window.devicePixelRatio||1,3);W=r.width;Hh=r.height;
- for(const c of [G,K]){c.width=Math.max(1,Math.round(W*DPR));c.height=Math.max(1,Math.round(Hh*DPR));c.style.width=W+'px';c.style.height=Hh+'px'}
+ for(const c of [G,K,Lc]){c.width=Math.max(1,Math.round(W*DPR));c.height=Math.max(1,Math.round(Hh*DPR));c.style.width=W+'px';c.style.height=Hh+'px'}
  gx.setTransform(DPR,0,0,DPR,0,0);kx.setTransform(DPR,0,0,DPR,0,0);return true}
 const ro=new ResizeObserver(()=>{if(resize())redraw(true)});ro.observe(stage);
 const mo=new MutationObserver(()=>redraw(false));mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class','style']});
@@ -499,7 +539,7 @@ const mq=matchMedia('(prefers-color-scheme: dark)');if(mq.addEventListener)mq.ad
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{});
 
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
-fingerLabel();resize();setMode(D.prefs.mode in NAMES?D.prefs.mode:'lines');
+fingerLabel();setTool(tool);resize();setMode(D.prefs.mode in NAMES?D.prefs.mode:'lines');
 }
 </script>
 </body>

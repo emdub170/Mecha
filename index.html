@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mecha drills</title>
-<meta name="claude:search" content="A drawing practice app for Apple Pencil that scores ghosted lines, ellipses and perspective boxes, then builds toward drawing giant robots. A hangar mode teaches an original mecha in nine steps, from proportions and gesture through blocks, joints and armor to inked detail, with solid line-drawing guides and pencil tools: a light sketch pencil, a dark pressure-sensitive line pencil and a grey tone marker on a paper page. Tracks scores, practice minutes and a daily streak, in the spirit of Drawabox-style fundamentals drills.">
+<meta name="claude:search" content="A drawing practice app for Apple Pencil that scores ghosted lines, ellipses and perspective boxes, then builds toward drawing giant robots. Six lessons each show a demo that builds a form step by step with an explanation, give you a page to draw it yourself, then overlay the answer and score the match. A hangar mode then builds an original mecha in nine steps, from proportions and gesture through blocks, joints and armor to inked detail, with solid line-drawing guides and pencil tools: a light sketch pencil, a dark pressure-sensitive line pencil and a grey tone marker on a paper page. Tracks scores, practice minutes and a daily streak, in the spirit of Drawabox-style fundamentals drills.">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -54,6 +54,7 @@ button:disabled{opacity:.4}
 <button class="tab" data-m="lines">Lines</button>
 <button class="tab" data-m="ellipses">Ellipses</button>
 <button class="tab" data-m="boxes">Boxes</button>
+<button class="tab" data-m="lessons">Lessons</button>
 <button class="tab" data-m="hangar">Hangar</button>
 <button class="tab" data-m="progress">Progress</button>
 </nav>
@@ -88,6 +89,16 @@ button:disabled{opacity:.4}
 <button id="redoBtn">Redo</button>
 <button id="clearBtn">Clear</button>
 <button id="expBtn">Export</button>
+</div>
+<div class="grp" data-for="lessons">
+<select id="lesSel" aria-label="Lesson"></select>
+<button id="lsPrev" aria-label="Previous demo step">&#9664;</button>
+<span id="lsLbl" class="k"></span>
+<button id="lsNext" class="pri">Next step &#9654;</button>
+<button id="lsCheckBtn">Check my drawing</button>
+<button id="lsNew">New one</button>
+<button id="lsUndo">Undo</button>
+<button id="lsClear">Clear</button>
 </div>
 <div class="grp" data-for="progress">
 <button id="dailyBtn">Start daily set</button>
@@ -151,6 +162,8 @@ button:disabled{opacity:.4}
 <div class="kpis" id="kpis"></div>
 <h3>Today's set</h3>
 <ul class="plan" id="plan"></ul>
+<h3>Lessons</h3>
+<ul class="plan" id="lesRows"></ul>
 <h3>Average score by day, last 14 days</h3>
 <div id="rows"></div>
 <p class="note">Today is the red bar. Scores and minutes are kept in this browser on this device only.</p>
@@ -183,13 +196,13 @@ const HP={paper:'#eceae5',ink:'#25262a',sk:'#4a82d6',tone:'#5c6068',guide:'#2f7d
 let W=0,Hh=0,DPR=1;
 const DRILLS=['lines','ellipses','boxes'];
 const REPS={lines:10,ellipses:8,boxes:3};
-const NAMES={lines:'Lines',ellipses:'Ellipses',boxes:'Boxes',hangar:'Hangar',progress:'Progress'};
-const NEXT={lines:'ellipses',ellipses:'boxes',boxes:'hangar'};
+const NAMES={lines:'Lines',ellipses:'Ellipses',boxes:'Boxes',lessons:'Lessons',hangar:'Hangar',progress:'Progress'};
+const NEXT={lines:'ellipses',ellipses:'boxes',boxes:'lessons'};
 const HINTS={
 lines:'Ghost the motion 2–3 times just above the glass, then draw one confident stroke through both dots. Move from the shoulder, not the wrist.',
 ellipses:'Go around 2–3 times in one stroke without lifting. Smooth and even beats hitting the guide exactly.',
 boxes:'Draw all 12 edges, hidden ones too, corner to corner. Each edge is one ghosted line: plan, ghost, commit.',
-hangar:'',
+hangar:'',lessons:'',
 progress:''};
 
 const STEPS=[
@@ -214,6 +227,7 @@ let D={days:{},prefs:{},hangar:null};
 try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&typeof o==='object')D=Object.assign(D,o)}}catch(e){}
 D.prefs=Object.assign({mode:'lines',gE:'full',gB:'full',arch:'assault',size:6,guides:true,step:1,op:.6,tool:'c',showC:true,sz:{c:3,f:5,m:30}},D.prefs||{});
 if(!'cfme'.includes(D.prefs.tool))D.prefs.tool='c';
+if(!D.lessons||typeof D.lessons!=='object')D.lessons={i:0,r:{}};if(!D.lessons.r)D.lessons.r={};
 D.prefs.step=Math.max(1,Math.min(STEPS.length,D.prefs.step|0||1));
 let saveT;
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}},400)}
@@ -435,30 +449,161 @@ function liveDraw(){const b=cur.bb;lx.setTransform(DPR,0,0,DPR,0,0);lx.clearRect
 function stepUI(){const st=D.prefs.step,[t,b]=STEPS[st-1];$('#stepLbl').textContent=`Step ${st} of ${STEPS.length}`;$('#prevStep').disabled=st<=1;$('#nextStep').disabled=st>=STEPS.length;
  const h=$('#hint');h.textContent='';const bEl=document.createElement('b');bEl.textContent=t+'. ';h.append(bEl,b);h.hidden=false}
 function setStep(n){D.prefs.step=Math.max(1,Math.min(STEPS.length,n));save();stepUI();drawMech();status()}
-function renderInk(){clearK();if(mode==='hangar'){hRender()}else if(mode==='boxes'&&target&&target.strokes){for(const s of target.strokes)renderStroke(s,false)}}
+function renderInk(){clearK();if(mode==='hangar'){hRender()}else if(mode==='lessons'){useT(kx,true);for(const o of Ls)hStroke(kx,o)}else if(mode==='boxes'&&target&&target.strokes){for(const s of target.strokes)renderStroke(s,false)}}
 function eraseAt(x,y,c){const r=12/T.s,n=Hs.length;Hs=Hs.filter(s=>(s.k==='c'&&!D.prefs.showC)||!s.p.some(q=>Math.hypot(q.x-x,q.y-y)<r+s.w/2));if(Hs.length!==n){c.removed+=n-Hs.length;renderInk()}}
 function newFrame(){D.hangar={seed:newSeed(),arch:D.prefs.arch,strokes:[]};Hs=[];hist=[];redo=[];D.prefs.step=1;stepUI();drawMech();renderInk();save();status()}
+
+/* ---------- lessons: watch a demo build step by step, draw it yourself, check against the answer ---------- */
+const RAD=Math.PI/180,sgn=()=>Math.random()<.5?-1:1,pk=a=>a[Math.floor(Math.random()*a.length)];
+const cOf=a=>vm(a.reduce((t,q)=>va(t,q.c),v(0,0,0)),1/a.length),dt3=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const mkP=cam=>q=>{const c=rotP(q,cam.yaw,cam.pitch),o=persp(c,cam.D,cam.D);o.c=c;return o};
+function frontN(q,ctr,D){const fc=cOf(q),k=Math.floor(q.length/3);let n=vc(vs(q[k].c,q[0].c),vs(q[2*k].c,q[0].c));if(dt3(n,vs(fc,ctr))<0)n=vm(n,-1);const t=vs(v(0,0,D),fc);return dt3(n,t)>0?{d:Math.hypot(t.x,t.y,t.z),n:vn(n)}:null}
+const prism=(pf,z0,z1)=>({a:pf.map(([x,y])=>v(x,y,z0)),b:pf.map(([x,y])=>v(x,y,z1))});
+const boxS=(w,h,d)=>prism([[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]],-d/2,d/2);
+const frS=(...a)=>{const q=frustum(...a);return{a:q.slice(0,4),b:q.slice(4)}};
+function cylS(c,ax,r,l,n=32){ax=vn(ax);const ref=Math.abs(ax.y)>.9?v(1,0,0):v(0,1,0),u=vn(vc(ax,ref)),w=vc(ax,u),ring=o=>{const out=[];for(let i=0;i<n;i++){const t=i/n*Math.PI*2;out.push(va(va(c,vm(ax,o)),va(vm(u,Math.cos(t)*r),vm(w,Math.sin(t)*r))))}return out};return{a:ring(-l/2),b:ring(l/2),soft:1}}
+const allEdges=o=>{const n=o.a.length,e=[];for(let i=0;i<n;i++){const j=(i+1)%n;e.push([o.a[i],o.a[j]],[o.b[i],o.b[j]]);if(!o.soft)e.push([o.a[i],o.b[i]])}return e};
+function visEdges(o,cam){const P=mkP(cam),A=o.a.map(P),B=o.b.map(P),n=A.length,ctr=cOf(A.concat(B)),fa=frontN(A,ctr,cam.D),fb=frontN(B,ctr,cam.D),ds=[],out=[];
+ for(let i=0;i<n;i++){const j=(i+1)%n;ds.push(frontN([A[i],A[j],B[j],B[i]],ctr,cam.D))}
+ for(let i=0;i<n;i++){const j=(i+1)%n,pv=ds[(i+n-1)%n];if(fa||ds[i])out.push([o.a[i],o.a[j]]);if(fb||ds[i])out.push([o.b[i],o.b[j]]);if(o.soft?(!!ds[i]!==!!pv):(ds[i]||pv))out.push([o.a[i],o.b[i]])}
+ return out}
+const LESSONS=[
+{t:'Boxes from a corner',make(){const S=boxS(R(1.6,3),R(1.3,2.6),R(1.6,3)),cam={yaw:sgn()*R(22,62)*RAD,pitch:R(18,34)*RAD,D:R(8,11)},P=mkP(cam),V=[...S.a,...S.b];
+ let ni=0,nd=1e9;V.forEach((q,i)=>{const c=P(q).c,dd=Math.hypot(c.x,c.y,c.z-cam.D);if(dd<nd){nd=dd;ni=i}});
+ const nb=i=>{const r=i<4?0:4,k=i%4;return[r+(k+1)%4,r+(k+3)%4,(r?0:4)+k]},far=(ni<4?4:0)+(ni%4+2)%4,Y=nb(ni).map(j=>[V[ni],V[j]]),back=nb(far).map(j=>[V[far],V[j]]),key=([a,b])=>[V.indexOf(a),V.indexOf(b)].sort().join(),used=new Set([...Y,...back].map(key)),mid=allEdges(S).filter(e=>!used.has(key(e)));
+ return{cam,solids:[S],anchor:Y,ans:[...mid,...back],stages:[
+  {cap:'Every part of a mech starts as a box. Begin with a Y: three edges leaving the corner nearest you, one for each direction of the box. Your page already has this Y.',segs:Y},
+  {cap:'From the end of each arm, add two edges that run alongside the other two arms. Edges that are parallel on the real box lean slightly toward each other as they go back. They never fan apart.',segs:mid},
+  {cap:'Draw through: add the three hidden edges. They must meet at one far corner. If they miss each other, one of your earlier edges is at the wrong angle.',segs:back},
+  {cap:'The finished box, shaded so you can see which sides face away from the light. Tap Check my drawing, then New one, and repeat until it is boring.',solid:1}],
+ tips:['Does each group of four edges lean together as it goes back?','Do your three hidden edges meet at one point?','A line that overshoots a corner is fine. A wobbly one is not: ghost it, then commit.']}}},
+{t:'Cut corners and wedges',make(){const w=R(2.2,3.2),h=R(1.6,2.4),d=R(1.2,2),c=Math.min(w,h)*R(.3,.42),m=sgn(),X=w/2,Y=h/2,e=1e-6;
+ const pf=pk([[[-X,-Y],[X,-Y],[X,-Y+h*.4],[-X,Y]],[[-X,-Y],[X,-Y],[X,Y-c],[X-c,Y],[-X,Y]],[[-X,-Y],[X,-Y],[X-w*.22,Y],[-X+w*.22,Y]],[[-X,-Y+c],[-X+c,-Y],[X,-Y],[X,Y-c],[X-c,Y],[-X,Y]]]).map(([x,y])=>[x*m,y]);
+ const S=prism(pf,-d/2,d/2),Bx=boxS(w,h,d),cam={yaw:sgn()*R(22,48)*RAD,pitch:R(14,28)*RAD,D:R(8,11)},n=pf.length,fr=[],bk=[];
+ const corner=([x,y])=>Math.abs(Math.abs(x)-X)<e&&Math.abs(Math.abs(y)-Y)<e,cut=i=>{const [x1,y1]=pf[i],[x2,y2]=pf[(i+1)%n];return!((Math.abs(x1-x2)<e&&Math.abs(Math.abs(x1)-X)<e)||(Math.abs(y1-y2)<e&&Math.abs(Math.abs(y1)-Y)<e))};
+ for(let i=0;i<n;i++)if(cut(i)){const j=(i+1)%n;fr.push([S.b[i],S.b[j]]);bk.push([S.a[i],S.a[j]])}
+ for(let i=0;i<n;i++)if(!corner(pf[i]))bk.push([S.a[i],S.b[i]]);
+ return{cam,solids:[S],anchor:allEdges(Bx),ans:[...fr,...bk],extra:allEdges(S),stages:[
+  {cap:'Armor is cut out of boxes, not drawn cold. So the box comes first, drawn lightly. It is already on your page.',segs:allEdges(Bx)},
+  {cap:'Mark the cut on the near face: pick a point on two of its edges and join them with one straight line.',segs:fr},
+  {cap:'Run the cut straight back along the depth of the box and repeat it on the far face. The two cut lines are parallel on the real object, so they lean together slightly, like every edge in lesson 1.',segs:bk},
+  {cap:'Drop the corner you cut away and darken what is left. Flat, hard cuts like this are what make a block read as armor instead of a crate.',solid:1}],
+ tips:['Is your far cut parallel to your near cut?','Do the connecting edges follow the depth edges of the box?','One straight stroke per cut. No curves.']}}},
+{t:'Cylinders and joints',make(){const r=R(.8,1.2),l=R(1.8,3),hz=Math.random()<.6,ax=hz?v(1,0,0):v(0,1,0),Bx=hz?boxS(l,2*r,2*r):boxS(2*r,l,2*r),C=cylS(v(0,0,0),ax,r,l),cam={yaw:sgn()*R(25,55)*RAD,pitch:R(15,30)*RAD,D:R(8,11)},n=C.a.length,rings=[];
+ for(const g of [C.a,C.b])for(let i=0;i<n;i++)rings.push([g[i],g[(i+1)%n]]);
+ const axle=[[vm(ax,-l/2-.5),vm(ax,l/2+.5)]],sides=visEdges(C,cam).filter(([a,b])=>C.a.includes(a)&&C.b.includes(b));
+ return{cam,solids:[C],anchor:[...allEdges(Bx),...axle],ans:[...rings,...sides],stages:[
+  {cap:'A joint is a cylinder, and a cylinder lives inside a box with two square ends. Start with that box and run the axle through the middle of both ends. Both are on your page.',segs:[...allEdges(Bx),...axle]},
+  {cap:'On each square end, draw an ellipse that touches the middle of all four sides. The rule that keeps joints from looking bent: the narrow width of the ellipse always lines up with the axle.',segs:rings},
+  {cap:'Join the two ellipses with straight edges at their widest points.',segs:sides},
+  {cap:'A joint. One goes wherever a mech part rotates, with the axle running across the limb.',solid:1}],
+ tips:['Does each ellipse touch all four sides of its square?','Is the narrow width of each ellipse lined up with the axle?','The far ellipse should be a little rounder than the near one.']}}},
+{t:'Stacking the core',make(){const cam={yaw:sgn()*R(20,40)*RAD,pitch:R(-6,14)*RAD,D:13},ch=frS(v(0,.95,0),v(0,2.55,0),2,1.3,2.7,1.6),wa=frS(v(0,.5,0),v(0,.98,0),1.1,.85,1.2,.9),pe=frS(v(0,-.25,0),v(0,.45,0),1.5,1.15,1.9,1.2),hd=frS(v(0,2.45,.3),v(0,2.98,.3),.5,.62,.42,.5),E=o=>visEdges(o,cam);
+ const base=[[v(0,-.45,0),v(0,3.15,0)],[v(-1.35,2.55,0),v(1.35,2.55,0)],[v(-.95,.1,0),v(.95,.1,0)]];
+ return{cam,solids:[ch,wa,pe,hd],anchor:base,ans:[ch,pe,wa,hd].flatMap(E),extra:[ch,pe,wa,hd].flatMap(allEdges),stages:[
+  {cap:'Now boxes get stacked into a body. Start with a centre line, a shoulder line near the top and a hip line near the bottom. These three lines are on your page.',segs:base},
+  {cap:'The core first: the biggest block, hung from the shoulder line, wider at the shoulders than at the waist. Start it from its near corner, exactly like lesson 1.',segs:E(ch)},
+  {cap:'The pelvis: a smaller block on the hip line. Leave a clear gap between it and the core for the waist.',segs:E(pe)},
+  {cap:'Add the waist block and a small head. Sink each one INTO its neighbours. Parts that only touch look glued on; parts that overlap look built.',segs:[...E(wa),...E(hd)]},
+  {cap:'The stacked core. Everything else on the mech bolts onto this.',solid:1}],
+ tips:['Is the core clearly the biggest block and widest at the top?','Do all the blocks share one centre line?','Do the waist and head sink into their neighbours instead of sitting on top?']}}},
+{t:'Limbs on a bone',make(){const leg=Math.random()<.5,cam={yaw:sgn()*R(25,55)*RAD,pitch:R(-6,12)*RAD,D:13},E=o=>visEdges(o,cam);let J,jo,up,lo,end;
+ if(leg){const b=R(.1,.3),z=R(.2,.45),H=v(0,2,0),K=va(H,vm(vn(v(b,-1,z)),1.95)),A=va(K,vm(vn(v(b*.4,-1,-z*.9)),1.95));J=[H,K,A];jo=[cylS(H,v(1,0,0),.34,.5),cylS(K,v(1,0,0),.36,.75)];up=frS(H,K,.92,.88,.7,.72);lo=frS(K,A,1,1,.78,.8);end=frS(v(A.x,A.y-.35,A.z-.55),v(A.x,A.y-.35,A.z+1.15),.85,.5,.75,.35)}
+ else{const a1=R(12,30)*RAD,S=v(0,2,0),El=va(S,vm(vn(v(Math.sin(a1),-Math.cos(a1),R(-.1,.3))),1.45)),fd=vn(v(.05,-.35,1)),Wr=va(El,vm(fd,1.35));J=[S,El,Wr];jo=[cylS(S,v(1,0,0),.36,.6),cylS(El,v(1,0,0),.27,.55)];up=frS(S,El,.55,.55,.5,.5);lo=frS(El,Wr,.78,.72,.62,.6);end=frS(Wr,va(Wr,vm(fd,.45)),.42,.32,.38,.3)}
+ const bones=[[J[0],J[1]],[J[1],J[2]]],all=[up,lo,end,...jo];
+ return{cam,solids:all,dots:J,anchor:bones,ans:all.flatMap(E),extra:all.flatMap(allEdges),stages:[
+  {cap:(leg?'A leg':'An arm')+' starts as a stick: one line per segment and a dot at each pivot. The bend is decided here, so it is on your page already.',segs:bones},
+  {cap:'Joints first. Put a cylinder on each of the top two dots with its axle running across the limb, exactly like lesson 3.',segs:jo.flatMap(E)},
+  {cap:'Upper segment: a slim tapered box from joint to joint, with the bone running through its middle.',segs:E(up)},
+  {cap:'Lower segment: bulkier than the upper. A mech carries its mass in the forearm and shin, the reverse of a person.',segs:E(lo)},
+  {cap:leg?'Finish with the foot: a long, low wedge under the ankle, big enough to carry the weight.':'Finish with the hand: one small box, like a mitten.',segs:E(end)},
+  {cap:'The finished limb. Joints showing, mass low.',solid:1}],
+ tips:['Does each box follow its bone, with the bone through the middle?','Is the lower segment visibly bulkier than the upper?','Are both axles pointing the same way across the limb?']}}},
+{t:'Plates and panel lines',make(){const w=R(2.8,3.4),h=R(2.5,3),d=R(.8,1.2),c=R(.5,.7),X=w/2,Y=h/2,m=sgn(),t=.16,z=d/2,y0=R(-.15,.1),sl=.22,cam={yaw:sgn()*R(18,38)*RAD,pitch:R(8,22)*RAD,D:11},E=o=>visEdges(o,cam);
+ const fx=a=>a.map(([x,y])=>[x*m,y]),loop=(a,zz)=>a.map((q,i)=>{const r=a[(i+1)%a.length];return[v(q[0]*m,q[1],zz),v(r[0]*m,r[1],zz)]});
+ const base=prism(fx([[-X,-Y+c],[-X+c,-Y],[X,-Y],[X,Y-c],[X-c,Y],[-X,Y]]),-z,z),plate=prism(fx([[-X,y0+sl],[X,y0-sl],[X,Y-c],[X-c,Y],[-X,Y]]),z,z+t);
+ const low=[[-X,-Y+c],[-X+c,-Y],[X,-Y],[X,y0-sl],[-X,y0+sl]],cx=low.reduce((a,q)=>a+q[0],0)/5,cy=low.reduce((a,q)=>a+q[1],0)/5,ins=loop(low.map(([x,y])=>[cx+(x-cx)*.72,cy+(y-cy)*.72]),z+.002);
+ const zz=z+t+.002,vy=Y-.38,vents=[0,1,2].map(k=>[v((-X+.3)*m,vy-k*.2,zz),v((-X+1.15)*m,vy-k*.2,zz)]),hx=X-c-1,hy=Y-.75,hatch=loop([[hx,hy],[hx+.75,hy],[hx+.75,hy+.3],[hx+.55,hy+.5],[hx,hy+.5]],zz);
+ return{cam,solids:[base,plate],deco:[...ins,...vents,...hatch],anchor:E(base),ans:[...E(plate),...ins,...vents,...hatch],extra:[...allEdges(plate),...allEdges(base)],stages:[
+  {cap:'This is how a block becomes armor. Start from a cut block like the ones in lesson 2. It is on your page.',segs:E(base)},
+  {cap:'Stack a second plate on top, covering part of the first. Give it thickness: a thin side face along its lower lip. That thin face is what makes it read as a separate plate.',segs:E(plate)},
+  {cap:'Inset panel: repeat the outline of the exposed area a little inside itself, keeping the gap even all the way round.',segs:ins},
+  {cap:'Small details go in one cluster: three vent slits and a hatch. Keep them tiny next to the plate, because small details are what make the machine read as huge. Leave the rest empty.',segs:[...vents,...hatch]},
+  {cap:'Line weight finishes it: heaviest on the outer silhouette, medium where one plate overlaps another, lightest on panel lines.',solid:1}],
+ tips:['Does the top plate have a visible thin edge along its lip?','Is the gap around your inset panel even?','Are your details small and grouped, with most of the plate left clean?']}}}];
+let LS=null,Ls=[],lhist=[],lsRaf=0;
+const lsT=r=>({s:LS.s,ox:r[0]+r[2]/2-LS.cx*LS.s,oy:r[1]+r[3]/2-LS.cy*LS.s});
+function lsLayout(){const wide=W>=700;LS.ref=wide?[0,0,W/2,Hh]:[0,0,W,Hh*.42];LS.pg=wide?[W/2,0,W/2,Hh]:[0,Hh*.42,W,Hh*.58];
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const see=q=>{if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y};
+ for(const o of LS.solids){o.A.forEach(see);o.B.forEach(see)}for(const g of [LS.anchor,LS.ans,LS.extra,LS.deco,...LS.stages.map(t=>t.segs)])for(const [a,b] of g){see(a);see(b)}
+ const bw=x1-x0,bh=y1-y0;LS.s=Math.min(...[LS.ref,LS.pg].map(r=>Math.min(r[2]*.72/bw,(r[3]-40)*.78/bh)));LS.cx=(x0+x1)/2;LS.cy=(y0+y1)/2;LS.size=Math.hypot(bw,bh);
+ const t=lsT(LS.pg);T.s=t.s;T.ox=t.ox;T.oy=t.oy}
+function lsBuild(){cancelAnimationFrame(lsRaf);D.lessons.i=Math.max(0,Math.min(LESSONS.length-1,D.lessons.i|0));const def=LESSONS[D.lessons.i],sc=def.make(),P=mkP(sc.cam),S2=a=>(a||[]).map(([q,r])=>[P(q),P(r)]);
+ LS={def,cam:sc.cam,stage:0,t:1,checked:false,res:null,view:'cap',inkAt:-1,solids:sc.solids.map(o=>({A:o.a.map(P),B:o.b.map(P),soft:o.soft})),stages:sc.stages.map(t=>({cap:t.cap,solid:t.solid,segs:S2(t.segs)})),anchor:S2(sc.anchor),ans:S2(sc.ans),extra:S2(sc.extra),deco:S2(sc.deco),dots:(sc.dots||[]).map(P),tips:sc.tips};
+ Ls=[];lhist=[];lsLayout();lsUI();renderInk();lsAnim();status()}
+function lsFaces(){const D0=LS.cam.D,out=[],mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});for(const o of LS.solids){const n=o.A.length,ctr=cOf(o.A.concat(o.B)),ds=[];
+  for(const g of [o.A,o.B]){const f=frontN(g,ctr,D0);if(f)out.push({d:f.d,n:f.n,q:g,e:null})}
+  for(let i=0;i<n;i++){const j=(i+1)%n;ds.push(frontN([o.A[i],o.A[j],o.B[j],o.B[i]],ctr,D0))}
+  if(o.soft){if(!ds.some(Boolean))continue;let i0=0;while(i0<n&&!(ds[i0]&&!ds[(i0+n-1)%n]))i0++;if(i0===n)i0=0;let len=0;while(len<n&&ds[(i0+len)%n])len++;
+   const q=[],e=[],iL=(i0+len)%n;for(let k=0;k<=len;k++)q.push(o.A[(i0+k)%n]);for(let k=len;k>=0;k--)q.push(o.B[(i0+k)%n]);
+   let dsum=0;for(let k=0;k<len;k++){const i=(i0+k)%n,j=(i+1)%n;e.push([o.A[i],o.A[j]],[o.B[i],o.B[j]]);dsum+=ds[i].d}e.push([o.A[i0],o.B[i0]],[o.A[iL],o.B[iL]]);
+   out.push({d:dsum/len,q,e,grad:[mid(o.A[i0],o.B[i0]),mid(o.A[iL],o.B[iL]),ds[i0].n,ds[(i0+(len>>1))%n].n,ds[(i0+len-1)%n].n]});continue}
+  for(let i=0;i<n;i++){const f=ds[i];if(!f)continue;const j=(i+1)%n;out.push({d:f.d,n:f.n,q:[o.A[i],o.A[j],o.B[j],o.B[i]],e:null})}}
+ return out.sort((a,b)=>b.d-a.d)}
+function lsSegs(segs,frac){const N=segs.length,f=frac*N;gx.beginPath();for(let k=0;k<N&&k<f;k++){const [a,b]=segs[k],t=Math.min(1,f-k);gx.moveTo(a.x,a.y);gx.lineTo(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t)}gx.stroke()}
+function lsSolid(u){const F=lsFaces(),Lt=vn(v(-.45,.75,.5)),tA=n=>.34*(1-Math.max(0,dt3(n,Lt))),path=f=>{gx.beginPath();if(f.e)for(const [a,b] of f.e){gx.moveTo(a.x,a.y);gx.lineTo(b.x,b.y)}else{f.q.forEach((q,i)=>i?gx.lineTo(q.x,q.y):gx.moveTo(q.x,q.y));gx.closePath()}};
+ gx.strokeStyle=HP.ink;gx.globalAlpha=1;gx.lineWidth=5.5*u;for(const f of F){path(f);gx.stroke()}
+ for(const f of F){gx.beginPath();f.q.forEach((q,i)=>i?gx.lineTo(q.x,q.y):gx.moveTo(q.x,q.y));gx.closePath();gx.globalAlpha=1;gx.fillStyle=HP.paper;gx.fill();gx.strokeStyle=HP.paper;gx.lineWidth=.6*u;gx.stroke();if(f.grad){const g=gx.createLinearGradient(f.grad[0].x,f.grad[0].y,f.grad[1].x,f.grad[1].y);[2,3,4].forEach((k,i)=>g.addColorStop(i/2,'rgba(92,96,104,'+tA(f.grad[k]).toFixed(3)+')'));gx.globalAlpha=1;gx.fillStyle=g}else{gx.fillStyle=HP.tone;gx.globalAlpha=tA(f.n)}gx.fill();
+  gx.globalAlpha=.95;gx.lineWidth=1.5*u;gx.strokeStyle=HP.ink;path(f);gx.stroke()}
+ gx.globalAlpha=.8;gx.lineWidth=.9*u;lsSegs(LS.deco,1);gx.globalAlpha=1}
+function lsDraw(){clearG();G.style.opacity=1;if(!LS||W<10)return;const u=1/LS.s,wide=W>=700,st=LS.stages[LS.stage],pan=r=>{const t=lsT(r);gx.setTransform(DPR*t.s,0,0,DPR*t.s,DPR*t.ox,DPR*t.oy)},dots=(c,al)=>{gx.fillStyle=c;gx.globalAlpha=al;for(const q of LS.dots){gx.beginPath();gx.arc(q.x,q.y,4.5*u,0,7);gx.fill()}};
+ gx.setTransform(DPR,0,0,DPR,0,0);gx.strokeStyle=HP.tone;gx.fillStyle=HP.tone;gx.globalAlpha=.45;gx.lineWidth=1;gx.beginPath();if(wide){gx.moveTo(W/2,0);gx.lineTo(W/2,Hh)}else{gx.moveTo(0,LS.pg[1]);gx.lineTo(W,LS.pg[1])}gx.stroke();
+ gx.globalAlpha=1;gx.font='600 13px system-ui,sans-serif';gx.textBaseline='top';gx.textAlign='left';gx.fillText('Demo: step '+(LS.stage+1)+' of '+LS.stages.length+' (red is new)',LS.ref[0]+12,LS.ref[1]+10);gx.fillText(LS.checked?'Your page: blue is the answer':'Your page: draw each step here, starting from the grey lines',LS.pg[0]+12,LS.pg[1]+10);
+ pan(LS.ref);gx.lineCap='round';gx.lineJoin='round';
+ if(st.solid)lsSolid(u);else{gx.strokeStyle=HP.ink;gx.globalAlpha=.42;gx.lineWidth=1.3*u;for(let k=0;k<LS.stage;k++)lsSegs(LS.stages[k].segs,1);dots(HP.ink,.6);gx.strokeStyle=HP.accent;gx.globalAlpha=1;gx.lineWidth=2.6*u;lsSegs(st.segs,LS.t)}
+ pan(LS.pg);gx.strokeStyle=HP.tone;gx.globalAlpha=.7;gx.lineWidth=1.5*u;lsSegs(LS.anchor,1);dots(HP.tone,.8);
+ if(LS.checked){gx.strokeStyle=HP.guide;gx.globalAlpha=.28;gx.lineWidth=1.1*u;lsSegs(LS.extra,1);gx.globalAlpha=.9;gx.lineWidth=2*u;lsSegs(LS.ans,1)}
+ gx.globalAlpha=1}
+function lsAnim(){cancelAnimationFrame(lsRaf);const st=LS.stages[LS.stage];if(st.solid||matchMedia('(prefers-reduced-motion: reduce)').matches){LS.t=1;lsDraw();return}
+ const dur=Math.max(600,Math.min(2200,400+45*st.segs.length)),t0=performance.now();LS.t=0;const step=now=>{if(mode!=='lessons')return;LS.t=Math.min(1,(now-t0)/dur);lsDraw();if(LS.t<1)lsRaf=requestAnimationFrame(step)};lsRaf=requestAnimationFrame(step)}
+function lsUI(){const i=D.lessons.i,n=LS.stages.length,h=$('#hint'),b=document.createElement('b');$('#lsLbl').textContent=`Step ${LS.stage+1} of ${n}`;$('#lsPrev').disabled=LS.stage<=0;$('#lsNext').disabled=LS.stage>=n-1;$('#lesSel').value=String(i);h.textContent='';
+ if(LS.view==='res'&&LS.res){b.textContent=`Match ${LS.res.score}. `;h.append(b,`You covered ${LS.res.cov}% of the lines, and ${LS.res.stray}% of your marks were off them. Compare with the blue answer: `+LS.tips.join(' '))}
+ else{b.textContent=`Lesson ${i+1}: ${LS.def.t}. `;h.append(b,LS.stages[LS.stage].cap)}
+ h.hidden=false}
+function lsStage(k){LS.stage=Math.max(0,Math.min(LS.stages.length-1,k));LS.view='cap';lsUI();lsAnim();status()}
+function lsCheck(){if(!Ls.length){flash('Draw on your page first.');return}
+ if(!(LS.checked&&LS.inkAt===Ls.length)){const t=lsT(LS.pg),S=q=>({x:q.x*t.s+t.ox,y:q.y*t.s+t.oy}),scr=a=>a.map(([q,r])=>[S(q),S(r)]),samp=(segs,step)=>{const o=[];for(const [a,b] of segs){const n=Math.max(1,Math.ceil(dist(a,b)/step));for(let k=0;k<=n;k++)o.push({x:a.x+(b.x-a.x)*k/n,y:a.y+(b.y-a.y)*k/n})}return o};
+  const ansP=samp(scr(LS.ans),6),allP=samp(scr(LS.ans.concat(LS.extra,LS.anchor)),5),ink=[];
+  for(const o of Ls){const Q=o.p.map(S);if(Q.length===1)ink.push(Q[0]);for(let k=1;k<Q.length;k++)ink.push(...samp([[Q[k-1],Q[k]]],5))}
+  const tol=Math.max(9,LS.size*LS.s*.035),t2=tol*tol,near=(q,set)=>{for(const r of set){const dx=r.x-q.x,dy=r.y-q.y;if(dx*dx+dy*dy<t2)return true}return false};
+  const cov=ansP.filter(q=>near(q,ink)).length/ansP.length,stray=ink.filter(q=>!near(q,allP)).length/ink.length,score=Math.round(100*cov*(1-.6*stray));
+  LS.res={score,cov:Math.round(cov*100),stray:Math.round(stray*100)};LS.inkAt=Ls.length;const i=D.lessons.i,r=D.lessons.r[i]||(D.lessons.r[i]={n:0,best:0});r.n++;r.best=Math.max(r.best,score);r.last=score;const dd=day();dd.les=(dd.les||0)+1;save()}
+ LS.checked=true;LS.view='res';lsUI();lsDraw();status()}
 
 /* ---------- input ---------- */
 let cur=null,fingerOK=true,sawPen=false;
 function fingerLabel(){$('#fingerBtn').textContent=`Finger drawing: ${fingerOK?'on':'off'}`}
 function addPts(e){const r=K.getBoundingClientRect(),ce=e.getCoalescedEvents?e.getCoalescedEvents():[],list=ce.length?ce:[e];
  for(const ev of list){const x=ev.clientX-r.left,y=ev.clientY-r.top;let p=ev.pointerType==='pen'?(ev.pressure||0):.5;if(ev.pointerType==='pen'&&p<.05)p=.05;
-  if(mode==='hangar'){const mx=(x-T.ox)/T.s,my=(y-T.oy)/T.s;if(cur.erase){eraseAt(mx,my,cur);continue}
+  if(mode==='hangar'||mode==='lessons'){const mx=(x-T.ox)/T.s,my=(y-T.oy)/T.s;if(cur.erase){eraseAt(mx,my,cur);continue}
    const s=cur.s,last=s.p[s.p.length-1],q={x:mx,y:my,p};if(last&&Math.hypot(q.x-last.x,q.y-last.y)*T.s<.6)continue;s.p.push(q);const pad=s.w*T.s+4,b=cur.bb;b[0]=Math.min(b[0],x-pad);b[1]=Math.min(b[1],y-pad);b[2]=Math.max(b[2],x+pad);b[3]=Math.max(b[3],y+pad);cur.dirty=1}
   else{const last=cur.pts[cur.pts.length-1],q={x,y,p};if(last&&Math.hypot(x-last.x,y-last.y)<.6)continue;cur.pts.push(q);if(last)seg({k:'d',w:2.6},last,q,false)}}
  if(cur&&cur.dirty){cur.dirty=0;liveDraw()}}
 K.addEventListener('pointerdown',e=>{
  if(e.pointerType==='pen'&&!sawPen){sawPen=true;fingerOK=false;fingerLabel()}
  if(e.pointerType==='touch'&&!fingerOK)return;
- if(cur||mode==='progress')return;e.preventDefault();
+ if(cur||mode==='progress')return;
+ if(mode==='lessons'){const r=K.getBoundingClientRect(),g=LS&&LS.pg;if(!g||e.clientX-r.left<g[0]||e.clientY-r.top<g[1])return}
+ e.preventDefault();
  if(DRILLS.includes(mode)){if(phase==='summary')return;if(phase==='feedback'){clearTimeout(fbT);if(set.reps.length>=REPS[mode]){showSummary();return}newTarget()}}
  try{K.setPointerCapture(e.pointerId)}catch(err){}
  act();cur={id:e.pointerId,pts:[]};
  if(mode==='hangar'){cur.erase=tool==='e';if(cur.erase){pushHist();cur.removed=0}else{cur.s={k:tool,w:D.prefs.sz[tool]/T.s,p:[]};cur.bb=[1e9,1e9,-1e9,-1e9]}}
+ if(mode==='lessons'){cur.s={k:'f',w:4/T.s,p:[]};cur.bb=[1e9,1e9,-1e9,-1e9]}
  addPts(e)});
 K.addEventListener('pointermove',e=>{if(cur&&e.pointerId===cur.id)addPts(e)});
 function endPtr(e){if(!cur||e.pointerId!==cur.id)return;const c=cur;cur=null;act();
+ if(mode==='lessons'){if(c.s.p.length){lhist.push(Ls.slice());if(lhist.length>100)lhist.shift();Ls.push(c.s);renderInk();clearL()}return}
  if(mode==='hangar'){if(c.erase){if(!c.removed)hist.pop();else{redo=[];saveH()}}else if(c.s.p.length){pushHist();Hs.push(c.s);redo=[];saveH();renderInk();clearL()}status();return}
  if(c.pts.length<3){if(mode==='boxes')renderInk();else clearK();return}drillStroke(c.pts)}
 K.addEventListener('pointerup',endPtr);K.addEventListener('pointercancel',endPtr);
@@ -467,6 +612,7 @@ for(const ev of ['touchstart','touchmove'])K.addEventListener(ev,e=>e.preventDef
 /* ---------- modes, status, progress ---------- */
 function status(){const td=D.days[dk()],mins=Math.round((td?.secs||0)/60);let t='';
  if(DRILLS.includes(mode)&&set){const n=set.reps.length,l=set.reps[n-1];t=`Rep ${Math.min(n+(phase==='draw'?1:0),REPS[mode])}/${REPS[mode]}`+(l?` · last ${l.s}`:'')+(n?` · avg ${Math.round(mean(set.reps.map(r=>r.s)))}`:'')}
+ else if(mode==='lessons'&&LS)t=`Lesson ${D.lessons.i+1} · step ${LS.stage+1}/${LS.stages.length}`+(LS.res?` · match ${LS.res.score}`:'');
  else if(mode==='hangar')t=`Step ${D.prefs.step}/${STEPS.length} · ${Hs.length} strokes`;
  $('#stat').textContent=(t?t+' · ':'')+`${mins} min today`}
 function setMode(m){mode=m;D.prefs.mode=m;save();
@@ -476,10 +622,11 @@ function setMode(m){mode=m;D.prefs.mode=m;save();
  $('#hint').textContent=HINTS[m];$('#hint').hidden=!HINTS[m];
  $('#sum').hidden=true;$('#exp').hidden=true;$('#prog').hidden=m!=='progress';
  for(const c of [G,K,Lc])c.style.visibility=m==='progress'?'hidden':'visible';
- stage.classList.toggle('paper',m==='hangar');clearL();
+ stage.classList.toggle('paper',m==='hangar'||m==='lessons');clearL();cancelAnimationFrame(lsRaf);
  clearTimeout(fbT);
  if(DRILLS.includes(m)){if(!sets[m]||sets[m].done)startSet();else{set=sets[m];newTarget()}}
  else if(m==='hangar'){stepUI();drawMech();renderInk()}
+ else if(m==='lessons'){if(!LS)lsBuild();else{lsLayout();lsUI();lsDraw();renderInk()}}
  else renderProg();
  status()}
 function guideLabel(){const k=mode==='boxes'?'gB':'gE';$('#guideBtn').textContent=`Guide: ${D.prefs[k]==='full'?'full':'marks only'}`}
@@ -489,7 +636,8 @@ function renderProg(){const days=[];for(let i=13;i>=0;i--){const d=new Date();d.
  $('#pH').textContent=n?`${n}-day streak`:'Start your streak today';
  $('#kpis').innerHTML=[[n,'day streak'],[Math.round(td.secs/60),'minutes today'],[Math.round(wk/60),'minutes, last 7 days']].map(([x,k])=>`<div class="kpi"><p class="big">${x}</p><span>${k}</span></div>`).join('');
  const hm=Math.round((td.hsecs||0)/60);
- $('#plan').innerHTML=[['10 lines',td.lines.length,10,'lines'],['8 ellipses',td.ellipses.length,8,'ellipses'],['3 boxes',td.boxes.length,3,'boxes'],['10 minutes in the Hangar',hm,10,'']].map(([k,x,goal,dr])=>{const ok=x>=goal,a=dr&&td[dr].length?` · avg ${Math.round(mean(td[dr]))}`:'';return`<li><b>${k}</b><span class="${ok?'ok':''}">${ok?'Done':`${Math.min(x,goal)} of ${goal}`}${a}</span></li>`}).join('');
+ $('#plan').innerHTML=[['10 lines',td.lines.length,10,'lines'],['8 ellipses',td.ellipses.length,8,'ellipses'],['3 boxes',td.boxes.length,3,'boxes'],['Check 2 lesson drawings',td.les||0,2,''],['10 minutes in the Hangar',hm,10,'']].map(([k,x,goal,dr])=>{const ok=x>=goal,a=dr&&td[dr].length?` · avg ${Math.round(mean(td[dr]))}`:'';return`<li><b>${k}</b><span class="${ok?'ok':''}">${ok?'Done':`${Math.min(x,goal)} of ${goal}`}${a}</span></li>`}).join('');
+ $('#lesRows').innerHTML=LESSONS.map((l,i)=>{const r=D.lessons.r[i];return`<li><b>${i+1}. ${l.t}</b><span class="${r?'ok':''}">${r?`${r.n} checked · best match ${r.best}`:'Not started'}</span></li>`}).join('');
  $('#rows').innerHTML=DRILLS.map(dr=>{const avs=days.map(k=>{const a=D.days[k]?.[dr];return a&&a.length?Math.round(mean(a)):null}),t=avs[13];
   return`<div class="row"><span class="n">${NAMES[dr]}</span><div class="bars">${avs.map((x,i)=>`<i class="${x===null?'e':i===13?'t':''}" style="height:${x===null?3:Math.max(4,x)}%" title="${days[i]}: ${x===null?'none':x}"></i>`).join('')}</div><span class="t">${t===null?'–':t}<small>today</small></span></div>`}).join('')}
 
@@ -527,8 +675,16 @@ $('#expBtn').addEventListener('click',()=>{const c=document.createElement('canva
 $('#expClose').addEventListener('click',()=>{$('#exp').hidden=true});
 $('#resetBtn').addEventListener('click',e=>confirm2(e.currentTarget,()=>{D.days={};save();renderProg();status()}));
 
+const lesSel=$('#lesSel');lesSel.innerHTML=LESSONS.map((l,i)=>`<option value="${i}">${i+1}. ${l.t}</option>`).join('');
+lesSel.addEventListener('change',()=>{D.lessons.i=+lesSel.value;save();lsBuild()});
+$('#lsPrev').addEventListener('click',()=>lsStage(LS.stage-1));
+$('#lsNext').addEventListener('click',()=>lsStage(LS.stage+1));
+$('#lsCheckBtn').addEventListener('click',lsCheck);
+$('#lsNew').addEventListener('click',lsBuild);
+$('#lsUndo').addEventListener('click',()=>{if(!lhist.length)return;Ls=lhist.pop();renderInk()});
+$('#lsClear').addEventListener('click',()=>{if(!Ls.length)return;lhist.push(Ls.slice());Ls=[];renderInk()});
 /* ---------- sizing & theme ---------- */
-function redraw(resized){colors();if(DRILLS.includes(mode)){if(resized&&phase==='draw')newTarget();else{drawTarget();renderInk()}}else if(mode==='hangar'){drawMech();renderInk()}}
+function redraw(resized){colors();if(DRILLS.includes(mode)){if(resized&&phase==='draw')newTarget();else{drawTarget();renderInk()}}else if(mode==='hangar'){drawMech();renderInk()}else if(mode==='lessons'&&LS){lsLayout();lsDraw();renderInk()}}
 function resize(){const r=stage.getBoundingClientRect();if(Math.round(r.width)===Math.round(W)&&Math.round(r.height)===Math.round(Hh)&&DPR===Math.min(window.devicePixelRatio||1,3))return false;
  DPR=Math.min(window.devicePixelRatio||1,3);W=r.width;Hh=r.height;
  for(const c of [G,K,Lc]){c.width=Math.max(1,Math.round(W*DPR));c.height=Math.max(1,Math.round(Hh*DPR));c.style.width=W+'px';c.style.height=Hh+'px'}

@@ -183,15 +183,15 @@ hangar:'',
 progress:''};
 
 const STEPS=[
-['Proportions','Before any pose, set the height. Draw one vertical line and tick it at the top of the head, shoulders, hips, knees and ground. The hips sit above the halfway mark: long legs and a small head are what make it read as a giant machine instead of a person.'],
+['Proportions','Before any pose, set the height. Draw one vertical line and tick it at the top of the head, shoulders, hips, knees and ground. The hips sit above the halfway mark: long legs and a small head set low are what make it read as a huge machine instead of a person.'],
 ['Gesture','Draw the red stick figure in loose single strokes: spine, shoulder line, hip line, then each limb with a dot at every joint. The dashed plumb line from the neck should land between the feet, or the machine looks like it is falling over.'],
-['Core masses','Three boxes carry the body: head, chest and pelvis. The chest is the biggest and widest at the top; the pelvis is smaller beneath it. Draw through: put in the back edges so each box is solid, exactly like the Boxes drill.'],
+['Core first','Everything bolts onto the core, so draw the chest block first and biggest, wide at the shoulders. Then the pelvis under it, and a small head set low into the collar. Draw through: put in the back edges so each box is solid, like the Boxes drill.'],
 ['Limbs','Each limb is two tapered boxes that follow the stick. Unlike a human, a mech gets bulkier toward the forearm and the shin, with thinner upper arms and thighs. Keep each box lined up with the red bone inside it.'],
 ['Joints','Put a cylinder wherever something rotates: shoulders, elbows, hips, knees. The axle points along the axis the limb swings around. Visible joints are what turn "a guy in armor" into a machine.'],
 ['Hands and feet','Hands start as one small box, like a mitten. Feet are long, low wedges, big enough to carry the weight. Plant both feet flat on the same ground.'],
-['Armor and gear','Now hang the big pieces on the frame: shoulder blocks, hip plates, backpack, thrusters, weapon. They sit over the frame and overlap it. Check the outline as you go: big shoulders and a long weapon are most of the silhouette.'],
-['Shape the armor','Stop tracing and start designing. Take each block and cut it: bevel a corner, taper an end, slice a notch, inset a panel. Keep the big shape readable. The example at top left shows one block turned into an armor plate.'],
-['Detail and ink','Details last. Press hard for the outer silhouette, medium for inner edges, light for panel lines. Cluster small details like vents and bolts around the joints and leave the big plates clean. Then turn Guides off and look at what you drew.']];
+['Weapons and gear','Hang the big pieces on the frame: shoulder blocks, hip plates, backpack, thrusters. Then fill four weapon slots, one per hand and one per shoulder, each on its own mount. Keep them mismatched: the lopsided loadout is the look.'],
+['Shape the armor','Stop tracing and start designing. Cut each block with flat, hard angles: slice a corner, taper an end, notch an edge. No curves. Stack plates so one overlaps the next, and leave the joints showing. The example at top left shows one block cut into plates.'],
+['Detail and ink','Details last, borrowed from real hardware: access panels, sensors, vents, thrusters, pistons at the joints. Keep them small so the machine reads as huge, cluster them near joints and leave the big plates clean. Press hard for the outline, light for panel lines. Then turn Guides off.']];
 /* colours resolved from CSS */
 const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
 const C={};
@@ -311,19 +311,19 @@ function showSummary(){clearTimeout(fbT);phase='summary';set.done=true;const Rp=
  $('#sumTip').textContent=tip;$('#nextBtn').textContent=`Next: ${NAMES[NEXT[mode]]} →`;$('#sum').hidden=false;status()}
 
 /* ---------- hangar ---------- */
-const ARCH={assault:{bw:1,sw:1,lt:1,pw:1,wp:'rifle'},heavy:{bw:1.22,sw:1.12,lt:1.3,pw:1.4,wp:'cannon'},scout:{bw:.86,sw:.95,lt:.8,pw:.8,wp:'long'}};
+const ARCH={assault:{bw:1,sw:1,lt:1,pw:1,rh:'rifle',lh:['blade','shield'],sh:[['pod','radar'],['cannon','radar'],['cannon','pod']]},heavy:{bw:1.22,sw:1.12,lt:1.3,pw:1.4,rh:'bazooka',lh:['shield','smg'],sh:[['cannon','pod']]},scout:{bw:.86,sw:.95,lt:.8,pw:.8,rh:'long',lh:['smg','blade'],sh:[['radar','pod'],['radar','cannon']]}};
 function frustum(p1,p2,w1,d1,w2,d2){const ax=vn(vs(p2,p1)),ref=Math.abs(ax.y)>.9?v(0,0,1):v(0,1,0),s=vn(vc(ax,ref)),f=vn(vc(s,ax)),out=[];
  for(const [p,w,dd] of [[p1,w1,d1],[p2,w2,d2]])for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]])out.push(va(p,va(vm(s,i*w/2),vm(f,j*dd/2))));return out}
 function cyl(c,ax,r,l){ax=vn(ax);const ref=Math.abs(ax.y)>.9?v(1,0,0):v(0,1,0),u=vn(vc(ax,ref)),w=vc(ax,u);
  const ring=o=>{const out=[];for(let i=0;i<16;i++){const t=i/16*Math.PI*2;out.push(va(va(c,vm(ax,o)),va(vm(u,Math.cos(t)*r),vm(w,Math.sin(t)*r))))}return out};return{a:ring(-l/2),b:ring(l/2)}}
 function buildMech(arch,seed){const rn=rng32(seed),rr=(a,b)=>a+rn()*(b-a),A=ARCH[arch]||ARCH.assault,lt=A.lt;
- const bones=[],boxes=[],cyls=[],joints=[],knY=[],anY=[];const Bx=(g,p)=>{boxes[boxes.length]={g,p}},Cy=(g,c)=>{cyls[cyls.length]={g,a:c.a,b:c.b}};
- const P=v(0,4.1,0),Cc=v(0,5.7,0),N=v(0,6.62,0),Hd=v(0,7.05,.05);
+ const bones=[],boxes=[],cyls=[],joints=[],knY=[],anY=[];const AR={},Bx=(g,p,c)=>{boxes[boxes.length]={g,p,c}},Cy=(g,c)=>{cyls[cyls.length]={g,a:c.a,b:c.b}};
+ const P=v(0,4.1,0),Cc=v(0,5.7,0),N=v(0,6.5,0),Hd=v(0,6.72,.3);
  const lead=rn()<.5?1:-1,gun=1,SS={},HH={};
  for(const s of [-1,1]){
-  const S=v(s*1.5*A.sw,6.25,0),a1=rr(12,30)*Math.PI/180;
+  const S=v(s*1.7*A.sw,6.25,0),a1=rr(12,30)*Math.PI/180;
   const E=va(S,vm(vn(v(s*Math.sin(a1),-Math.cos(a1),rr(-.15,.35))),1.45));
-  const fd=(s===gun&&A.wp!=='cannon')?vn(v(s*.05,-.25,1)):vn(v(s*Math.sin(a1*.6),-Math.cos(a1*.6),rr(.1,.6)));
+  const fd=s===gun?vn(v(s*.05,-.25,1)):vn(v(s*Math.sin(a1*.6),-Math.cos(a1*.6),rr(.1,.6)));
   const Wr=va(E,vm(fd,1.35)),Hp=v(s*.62,3.85,0),b=rr(5,12)*Math.PI/180,zf=(s===lead?1:-1)*rr(.15,.35);
   const Kn=va(Hp,vm(vn(v(s*Math.sin(b),-1,zf)),1.95)),An=va(Kn,vm(vn(v(s*Math.sin(b)*.4,-1,-zf*.9)),1.95));
   SS[s]=S;HH[s]=Hp;knY.push(Kn.y);anY.push(An.y);
@@ -336,21 +336,31 @@ function buildMech(arch,seed){const rn=rng32(seed),rr=(a,b)=>a+rn()*(b-a),A=ARCH
   Bx(4,frustum(Kn,An,1*lt,1*lt,.78*lt,.8*lt));
   Bx(6,frustum(v(An.x,An.y-.35,An.z-.55),v(An.x,An.y-.35,An.z+1.15),.85*lt,.5,.75*lt,.35));
   Bx(7,frustum(v(s*1.08,3.4,0),v(s*1.12,4.3,0),.3,.95,.3,.8));
-  Cy(5,cyl(S,v(1,0,0),.36,.55));Cy(5,cyl(E,v(1,0,0),.27,.5));Cy(5,cyl(Hp,v(1,0,0),.34,.45));Cy(5,cyl(Kn,v(1,0,0),.36,.7));Cy(7,cyl(v(s*.45,5.05,-1.25),v(0,-.6,-1),.24,.6));
-  if(s===gun){if(A.wp==='cannon')Bx(7,frustum(v(S.x,S.y+.78,S.z-.9),v(S.x,S.y+.88,S.z+2.6),.55,.55,.42,.42));
-   else{const L=A.wp==='long'?4.2:2.8,m0=va(Wr,vm(fd,.55));Bx(7,frustum(va(Wr,vm(fd,-.5)),va(Wr,vm(fd,L)),.3,.42,.26,.3));Bx(7,frustum(m0,va(m0,v(0,-.55,0)),.2,.3,.2,.3))}}}
+  Cy(5,cyl(S,v(1,0,0),.36,.55));Cy(5,cyl(E,v(1,0,0),.27,.5));Cy(5,cyl(Hp,v(1,0,0),.34,.45));Cy(5,cyl(Kn,v(1,0,0),.36,.7));Cy(7,cyl(v(s*.45,5.05,-1.42),v(0,-.6,-1),.24,.6));
+  AR[s]={S,E,Wr,fd}}
  bones.push([Hd,N],[N,Cc],[Cc,P],[SS[-1],SS[1]],[HH[-1],HH[1]]);joints.push(N,Cc,P);
- Bx(3,frustum(v(0,4.95,0),v(0,6.55,0),1.9*A.bw,1.15,2.5*A.bw,1.45));
+ Bx(3,frustum(v(0,4.95,0),v(0,6.55,0),2*A.bw,1.3,2.7*A.bw,1.6),1);
  Bx(3,frustum(v(0,4.5,0),v(0,4.98,0),1.1*A.bw,.85,1.2*A.bw,.9));
  Bx(3,frustum(v(0,3.75,0),v(0,4.45,0),1.5*A.bw,1.15,1.9*A.bw,1.2));
- Bx(3,frustum(v(0,6.55,0),v(0,6.78,0),.42,.45,.4,.42));
- Bx(3,frustum(v(0,6.75,.05),v(0,7.35,.05),.62,.72,.52,.6));
- Bx(7,frustum(v(0,5.25,-.95),v(0,6.45,-.95),1.7*A.bw,.7,1.5*A.bw,.65));
+ Bx(3,frustum(v(0,6.55,-.2),v(0,6.8,-.2),1.1,.9,.95,.75));
+ Bx(3,frustum(v(0,6.45,.3),v(0,6.98,.3),.5,.62,.42,.5));
+ Bx(7,frustum(v(0,5.25,-1.12),v(0,6.45,-1.12),1.7*A.bw,.7,1.5*A.bw,.65));
  const yaw=(rn()<.5?-1:1)*rr(22,38)*Math.PI/180,pitch=-rr(5,11)*Math.PI/180,Dd=15;
+ const pick=a=>a[Math.floor(rn()*a.length)],gunBox=(a,L,w,back)=>{const m0=va(a.Wr,vm(a.fd,.55)),dn=vm(vn(vc(a.fd,v(1,0,0))),-.55);Bx(7,frustum(va(a.Wr,vm(a.fd,-back)),va(a.Wr,vm(a.fd,L)),w,w*1.4,w*.85,w));Bx(7,frustum(m0,va(m0,dn),.2,.3,.2,.3))};
+ const hand=(s,k)=>{const a=AR[s],o=v(s*.5,0,0);
+  if(k==='rifle')gunBox(a,2.8,.3,.5);else if(k==='long')gunBox(a,4.2,.28,.5);else if(k==='smg')gunBox(a,1.5,.3,.4);else if(k==='bazooka')gunBox(a,2.4,.5,1.3);
+  else if(k==='blade')Bx(7,frustum(va(va(a.E,vm(a.fd,.3)),o),va(va(a.Wr,vm(a.fd,.7)),o),.26,.5,.2,.36));
+  else Bx(7,frustum(va(va(a.E,vm(a.fd,-.5)),o),va(va(a.Wr,vm(a.fd,.9)),o),.14,1.5,.14,1.1))};
+ const shoulder=(s,k)=>{const S=AR[s].S,x=S.x+s*.15,top=S.y+.5;Bx(7,frustum(v(x,top,S.z),v(x,top+.16,S.z),.5,.5,.5,.5));
+  if(k==='cannon')Bx(7,frustum(v(x,top+.42,S.z-1),v(x,top+.5,S.z+2.6),.55,.55,.4,.4));
+  else if(k==='pod')Bx(7,frustum(v(x,top+.16,S.z-.35),v(x,top+1.1,S.z-.35),1,.95,1,.95));
+  else{Bx(7,frustum(v(x,top+.16,S.z),v(x,top+.7,S.z),.14,.14,.14,.14));Cy(7,cyl(v(x,top+.95,S.z),v(0,.35,1),.5,.14))}};
+ const LH=pick(A.lh),sh=pick(A.sh).slice();if(rn()<.5)sh.reverse();
+ hand(1,A.rh);hand(-1,LH);shoulder(1,sh[0]);shoulder(-1,sh[1]);
  const pr=p=>persp(rotP(v(p.x,p.y-3.7,p.z),yaw,pitch),Dd,Dd);
  const hp=pr(Hd),gy=Math.min(...anY)-.6,ky=(knY[0]+knY[1])/2;
- const lm=[['Top of head',7.35],['Shoulders',6.25],['Hips',3.85],['Knees',ky],['Ground',gy]].map(([n,y])=>({n,p:pr(v(0,y,0))}));
- return{bones:bones.map(([a,b])=>[pr(a),pr(b)]),joints:joints.map(pr),boxes:boxes.map(b=>({g:b.g,p:b.p.map(pr)})),cyls:cyls.map(c=>({g:c.g,a:c.a.map(pr),b:c.b.map(pr)})),head:hp,headR:dist(hp,pr(va(Hd,v(0,.38,0)))),lm,neck:pr(N)}}
+ const lm=[['Top of head',6.98],['Shoulders',6.25],['Hips',3.85],['Knees',ky],['Ground',gy]].map(([n,y])=>({n,p:pr(v(0,y,0))}));
+ return{bones:bones.map(([a,b])=>[pr(a),pr(b)]),joints:joints.map(pr),boxes:boxes.map(b=>({g:b.g,c:b.c,p:b.p.map(pr)})),cyls:cyls.map(c=>({g:c.g,a:c.a.map(pr),b:c.b.map(pr)})),head:hp,headR:dist(hp,pr(va(Hd,v(0,.3,0)))),lm,neck:pr(N)}}
 let Hs=[],hist=[],redo=[],tool='pen';
 function newSeed(){return (Math.random()*2147483647)|0}
 if(!D.hangar||typeof D.hangar.seed!=='number')D.hangar={seed:newSeed(),arch:D.prefs.arch,strokes:[]};
@@ -362,12 +372,12 @@ function demo(st){useT(gx,false);const sc=Math.max(.7,Math.min(1.15,W/900));gx.s
  const plain=()=>{poly([[0,20],[60,20],[60,95],[0,95]],1.5,1);poly([[0,20],[18,0],[78,0],[60,20]],1.5,1);poly([[60,20],[78,0],[78,75],[60,95]],1.5,1)};
  const shaped=(h,m,l,det)=>{poly([[0,20],[18,0],[78,0],[78,52],[66,75],[48,95],[12,95],[0,78]],h,1);
   for(const e of [[[0,20],[60,20]],[[60,20],[78,0]],[[60,20],[60,72]],[[60,72],[78,52]],[[60,72],[48,95]]])poly(e,m,0);
-  poly([[8,30],[52,30],[52,68],[44,84],[16,84],[8,72]],l,1);
-  if(det){for(const y of [40,46,52])poly([[15,y],[30,y]],l,0);gx.lineWidth=l;gx.beginPath();gx.arc(43,42,3.5,0,7);gx.stroke();poly([[66,22],[66,58]],l,0);poly([[24,6],[66,6]],l,0)}};
+  poly([[0,50],[60,50],[78,30]],m,0);poly([[4,55],[56,55],[56,70],[45,90],[15,90],[4,76]],l,1);
+  if(det){poly([[8,27],[32,27],[32,43],[13,43],[8,38]],l,1);gx.lineWidth=l;gx.beginPath();gx.arc(45,35,4,0,7);gx.stroke();for(const y of [62,68,74])poly([[14,y],[34,y]],l,0);poly([[66,24],[66,40]],l,0);poly([[24,7],[64,7]],l,0)}};
  if(st===8)plain();else shaped(1.5,1.5,1.5,false);
  poly([[92,50],[116,50]],1.5,0);poly([[109,43],[116,50],[109,57]],1.5,0);
  gx.translate(130,0);if(st===8)shaped(1.5,1.5,1.5,false);else shaped(3.4,1.8,.9,true);
- gx.translate(-130,0);gx.font='13px system-ui,sans-serif';gx.textBaseline='top';gx.textAlign='left';gx.fillText(st===8?'Block to armor: bevel, taper, inset':'Heavy outline, light panel lines',0,104);gx.restore()}
+ gx.translate(-130,0);gx.font='13px system-ui,sans-serif';gx.textBaseline='top';gx.textAlign='left';gx.fillText(st===8?'Block to armor: flat cuts, stacked plates':'Heavy outline, light panels and vents',0,104);gx.restore()}
 function drawMech(){clearG();if(W<10)return;const m=buildMech(D.hangar.arch,D.hangar.seed),st=D.prefs.step;
  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of [...m.boxes.flatMap(b=>b.p),...m.cyls.flatMap(c=>c.a.concat(c.b)),...m.joints,...m.lm.map(l=>l.p)]){if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y}
  T.s=Math.min(W*.88/(x1-x0),Hh*.9/(y1-y0));T.ox=W/2-(x0+x1)/2*T.s;T.oy=Hh/2-(y0+y1)/2*T.s;
@@ -377,6 +387,7 @@ function drawMech(){clearG();if(W<10)return;const m=buildMech(D.hangar.arch,D.ha
   for(const b of m.boxes)if(b.g===g)for(const [i,j] of BE){gx.moveTo(b.p[i].x,b.p[i].y);gx.lineTo(b.p[j].x,b.p[j].y)}
   for(const c of m.cyls)if(c.g===g){for(const ring of [c.a,c.b]){gx.moveTo(ring[0].x,ring[0].y);for(const p of ring)gx.lineTo(p.x,p.y);gx.closePath()}for(let i=0;i<16;i+=4){gx.moveTo(c.a[i].x,c.a[i].y);gx.lineTo(c.b[i].x,c.b[i].y)}}
   gx.stroke()}
+ if(st===3){gx.lineWidth=3.4*u;gx.globalAlpha=1;gx.beginPath();for(const b of m.boxes)if(b.c)for(const [i,j] of BE){gx.moveTo(b.p[i].x,b.p[i].y);gx.lineTo(b.p[j].x,b.p[j].y)}gx.stroke()}
  if(st>=2){const on=st===2;gx.strokeStyle=C.accent;gx.fillStyle=C.accent;gx.lineWidth=(on?3:2)*u;gx.globalAlpha=on?1:st>=8?.3:.45;gx.beginPath();for(const [a,b] of m.bones){gx.moveTo(a.x,a.y);gx.lineTo(b.x,b.y)}
   gx.moveTo(m.head.x+m.headR,m.head.y);gx.arc(m.head.x,m.head.y,m.headR,0,Math.PI*2);gx.stroke();for(const j of m.joints){gx.beginPath();gx.arc(j.x,j.y,(on?5:3.5)*u,0,7);gx.fill()}
   if(on){const gnd=m.lm[4].p;gx.strokeStyle=C.guide;gx.lineWidth=1.5*u;gx.setLineDash([6*u,6*u]);gx.beginPath();gx.moveTo(m.neck.x,m.neck.y);gx.lineTo(m.neck.x,gnd.y);gx.moveTo(x0,gnd.y);gx.lineTo(x1,gnd.y);gx.stroke();gx.setLineDash([])}}

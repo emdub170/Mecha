@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mecha drills</title>
-<meta name="claude:search" content="A drawing practice app for Apple Pencil that scores ghosted lines, ellipses and perspective boxes, then builds toward drawing giant robots. Six lessons each show a demo that builds a form step by step with an explanation, give you a page to draw it yourself, then overlay the answer and score the match. A hangar mode then builds an original mecha in nine steps, from proportions and gesture through blocks, joints and armor to inked detail, with solid line-drawing guides and pencil tools: a light sketch pencil, a dark pressure-sensitive line pencil and a grey tone marker on a paper page. Tracks scores, practice minutes and a daily streak, in the spirit of Drawabox-style fundamentals drills.">
+<meta name="claude:search" content="A drawing and handwriting practice app for Apple Pencil. Drills score ghosted lines, ellipses and boxes. Six lessons build a form step by step, give you a page to draw it yourself, then overlay the answer. A hangar builds an original giant robot in nine steps with pencil tools on a paper page. A writing tab has ruled lines with print and cursive models to trace and copy. Tracks scores, minutes and a daily streak, in the spirit of Drawabox drills and school handwriting worksheets.">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,6 +26,9 @@ button,select{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--guide);outline-offset:2px}
 [hidden]{display:none!important}
+@font-face{font-family:"PW Cursive";src:url(fonts/cursive.woff2) format("woff2");font-weight:300;font-display:block}
+@font-face{font-family:"PW Print";src:url(fonts/print.woff2) format("woff2");font-weight:300;font-display:block}
+header h1 small{font:500 13px system-ui,sans-serif;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -49,13 +52,14 @@ nav{display:flex;gap:4px;flex-wrap:wrap}
 button:disabled{opacity:.4}
 </style>
 <header>
-<h1>Mecha drills</h1>
+<h1>Mecha drills <small id="ver"></small></h1>
 <nav id="tabs">
 <button class="tab" data-m="lines">Lines</button>
 <button class="tab" data-m="ellipses">Ellipses</button>
 <button class="tab" data-m="boxes">Boxes</button>
 <button class="tab" data-m="lessons">Lessons</button>
 <button class="tab" data-m="hangar">Hangar</button>
+<button class="tab" data-m="write">Writing</button>
 <button class="tab" data-m="progress">Progress</button>
 </nav>
 <div id="stat"></div>
@@ -99,6 +103,18 @@ button:disabled{opacity:.4}
 <button id="lsNew">New one</button>
 <button id="lsUndo">Undo</button>
 <button id="lsClear">Clear</button>
+</div>
+<div class="grp" data-for="write">
+<button id="wrP" aria-pressed="false">Print</button>
+<button id="wrC" aria-pressed="true">Cursive</button>
+<select id="wrSet" aria-label="Practice set"></select>
+<button id="wrPrev" aria-label="Previous line">&#9664;</button>
+<span id="wrLbl" class="k"></span>
+<button id="wrNext" class="pri">Next &#9654;</button>
+<select id="wrSize" aria-label="Letter size"><option value="0">Large</option><option value="1">Medium</option><option value="2">Small</option></select>
+<button id="wrCheckBtn">Check my tracing</button>
+<button id="wrUndo">Undo</button>
+<button id="wrClear">Clear</button>
 </div>
 <div class="grp" data-for="progress">
 <button id="dailyBtn">Start daily set</button>
@@ -196,13 +212,13 @@ const HP={paper:'#eceae5',ink:'#25262a',sk:'#4a82d6',tone:'#5c6068',guide:'#2f7d
 let W=0,Hh=0,DPR=1;
 const DRILLS=['lines','ellipses','boxes'];
 const REPS={lines:10,ellipses:8,boxes:3};
-const NAMES={lines:'Lines',ellipses:'Ellipses',boxes:'Boxes',lessons:'Lessons',hangar:'Hangar',progress:'Progress'};
+const NAMES={lines:'Lines',ellipses:'Ellipses',boxes:'Boxes',lessons:'Lessons',hangar:'Hangar',write:'Writing',progress:'Progress'};
 const NEXT={lines:'ellipses',ellipses:'boxes',boxes:'lessons'};
 const HINTS={
 lines:'Ghost the motion 2–3 times just above the glass, then draw one confident stroke through both dots. Move from the shoulder, not the wrist.',
 ellipses:'Go around 2–3 times in one stroke without lifting. Smooth and even beats hitting the guide exactly.',
 boxes:'Draw all 12 edges, hidden ones too, corner to corner. Each edge is one ghosted line: plan, ghost, commit.',
-hangar:'',lessons:'',
+hangar:'',lessons:'',write:'',
 progress:''};
 
 const STEPS=[
@@ -228,6 +244,7 @@ try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&typeof o
 D.prefs=Object.assign({mode:'lines',gE:'full',gB:'full',arch:'assault',size:6,guides:true,step:1,op:.6,tool:'c',showC:true,sz:{c:3,f:5,m:30}},D.prefs||{});
 if(!'cfme'.includes(D.prefs.tool))D.prefs.tool='c';
 if(!D.lessons||typeof D.lessons!=='object')D.lessons={i:0,r:{}};if(!D.lessons.r)D.lessons.r={};
+if(!D.write||typeof D.write!=='object')D.write={};D.write=Object.assign({style:'cursive',set:0,unit:0,size:0,r:{}},D.write);
 D.prefs.step=Math.max(1,Math.min(STEPS.length,D.prefs.step|0||1));
 let saveT;
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}},400)}
@@ -449,7 +466,7 @@ function liveDraw(){const b=cur.bb;lx.setTransform(DPR,0,0,DPR,0,0);lx.clearRect
 function stepUI(){const st=D.prefs.step,[t,b]=STEPS[st-1];$('#stepLbl').textContent=`Step ${st} of ${STEPS.length}`;$('#prevStep').disabled=st<=1;$('#nextStep').disabled=st>=STEPS.length;
  const h=$('#hint');h.textContent='';const bEl=document.createElement('b');bEl.textContent=t+'. ';h.append(bEl,b);h.hidden=false}
 function setStep(n){D.prefs.step=Math.max(1,Math.min(STEPS.length,n));save();stepUI();drawMech();status()}
-function renderInk(){clearK();if(mode==='hangar'){hRender()}else if(mode==='lessons'){useT(kx,true);for(const o of Ls)hStroke(kx,o)}else if(mode==='boxes'&&target&&target.strokes){for(const s of target.strokes)renderStroke(s,false)}}
+function renderInk(){clearK();if(mode==='hangar'){hRender()}else if(mode==='lessons'){useT(kx,true);for(const o of Ls)hStroke(kx,o)}else if(mode==='write'){useT(kx,true);for(const o of Ws)hStroke(kx,o)}else if(mode==='boxes'&&target&&target.strokes){for(const s of target.strokes)renderStroke(s,false)}}
 function eraseAt(x,y,c){const r=12/T.s,n=Hs.length;Hs=Hs.filter(s=>(s.k==='c'&&!D.prefs.showC)||!s.p.some(q=>Math.hypot(q.x-x,q.y-y)<r+s.w/2));if(Hs.length!==n){c.removed+=n-Hs.length;renderInk()}}
 function newFrame(){D.hangar={seed:newSeed(),arch:D.prefs.arch,strokes:[]};Hs=[];hist=[];redo=[];D.prefs.step=1;stepUI();drawMech();renderInk();save();status()}
 
@@ -580,12 +597,60 @@ function lsCheck(){if(!Ls.length){flash('Draw on your page first.');return}
   LS.res={score,cov:Math.round(cov*100),stray:Math.round(stray*100)};LS.inkAt=Ls.length;const i=D.lessons.i,r=D.lessons.r[i]||(D.lessons.r[i]={n:0,best:0});r.n++;r.best=Math.max(r.best,score);r.last=score;const dd=day();dd.les=(dd.les||0)+1;save()}
  LS.checked=true;LS.view='res';lsUI();lsDraw();status()}
 
+/* ---------- writing: ruled lines, a model to trace, then copy lines ---------- */
+const PANG=['The quick brown fox jumps over the lazy dog.','Pack my box with five dozen liquor jugs.','Sphinx of black quartz, judge my vow.','How vexingly quick daft zebras jump.'],WWORDS=['minimum','little','bubble','quickly','journey','zigzag','rhythm','banana','yellow','equal'];
+const WSETS={cursive:[
+ {n:'Warm-up loops',tip:'One continuous line per group. Every loop the same height and the same slant. Slow is fine; even is the goal.',u:['lll','eee','lele','iuiu','mmm','ooo']},
+ {n:'Undercurve letters',tip:'Each of these starts with an undercurve: a swing up and to the right from the baseline. Let the exit stroke of one letter become the entry stroke of the next.',u:['iii','ttt','uuu','www','eee','lll','bbb','hhh','fff','kkk','rrr','sss','jjj','ppp','tile','built','whistle']},
+ {n:'Downcurve letters',tip:'Each of these starts by curving up and back to the left to make an oval. Close every oval at the top before you move on.',u:['aaa','ddd','ggg','ooo','ccc','qqq','dog','good','quad','cocoa']},
+ {n:'Overcurve letters',tip:'Each of these starts with an overcurve: up and over in a hump. Keep the humps rounded and all the same width.',u:['nnn','mmm','yyy','xxx','vvv','zzz','many','van','zoom','enemy']},
+ {n:'Top joins',tip:'After b, o, v and w the join leaves from the top of the letter, not the baseline. Keep that bridge short and level.',u:['bo','ov','we','br','on','wr','oo','ve','bl','os','bow','over','wove']},
+ {n:'Capitals',tip:'Capitals are full height. Several do not join the letter after them: lift, then start the next letter fresh.',u:['Aa Oo Dd','Cc Ee','Nn Mm Hh','Kk Uu Yy','Zz Vv Ww Xx','Ii Jj Qq','Tt Ff','Gg Ss Ll','Pp Rr Bb']},
+ {n:'Words',tip:'Write the whole word before you go back to dot an i or cross a t.',u:WWORDS},
+ {n:'Sentences',tip:'Leave about the width of one letter o between words.',u:PANG}],
+print:[
+ {n:'Straight and slanted letters',tip:'Pull each straight stroke from the top down. Every downstroke should be parallel to the others.',u:['l','i','t','k','v','w','x','y','z']},
+ {n:'Round letters',tip:'Start the round part at about two o’clock and go anticlockwise. Close each circle completely.',u:['o','c','e','a','d','g','q','b','p']},
+ {n:'Hump letters',tip:'Go down first, then back up the same line and over the hump. Leave no gap where the hump leaves the stem.',u:['n','m','h','r','u','s','f','j']},
+ {n:'Capitals',tip:'Full height, sitting on the baseline. Then go back to lowercase: capitals in the middle of a word are the habit to break.',u:['A B C D','E F G H','I J K L','M N O P','Q R S T','U V W X','Y Z','Quick','Fox','Jumps','Dog']},
+ {n:'Numbers',tip:'Numbers get misread more than letters. Close the tops of 4 and 9, keep 1 a plain stroke, and make 0 a full oval.',u:['0 1 2 3 4','5 6 7 8 9','118.35','121.9','7421','280','35,000','0915']},
+ {n:'Words',tip:'Keep the space between letters even, and smaller than the space between words.',u:WWORDS},
+ {n:'Sentences',tip:'Leave about the width of one letter o between words.',u:PANG}]};
+let WR=null,Ws=[],whist=[];
+const wrSetNow=()=>{const a=WSETS[D.write.style];D.write.set=Math.max(0,Math.min(a.length-1,D.write.set|0));const S=a[D.write.set];D.write.unit=Math.max(0,Math.min(S.u.length-1,D.write.unit|0));return S};
+function wrDraw(){clearG();G.style.opacity=1;T.s=1;T.ox=0;T.oy=0;if(W<10)return;const S=wrSetNow(),unit=S.u[D.write.unit],fam=D.write.style==='cursive'?'"PW Cursive",cursive':'"PW Print",sans-serif',mk=z=>'300 '+z+'px '+fam,maxW=W-68;
+ let size=[120,82,54][D.write.size]||82;gx.setTransform(DPR,0,0,DPR,0,0);gx.font=mk(size);let line=unit;const sep=unit.length<=1?' ':'   ';if(unit.length<=24)while(gx.measureText(line+sep+unit).width<=maxW)line+=sep+unit;
+ const wd=gx.measureText(line).width;if(wd>maxW){size=Math.floor(size*maxW/wd);gx.font=mk(size)}
+ const asc=gx.measureText('lfTbdhk').actualBoundingBoxAscent,desc=gx.measureText('gjfyzq').actualBoundingBoxDescent,xH=gx.measureText('x').actualBoundingBoxAscent,rowH=asc+desc+Math.max(22,size*.3),top=46,rows=Math.max(2,Math.min(6,Math.floor((Hh-top)/rowH)));
+ WR=Object.assign(WR||{},{size,font:mk(size),line,asc,desc,xH,rowH,y0:top+asc,rows,x0:34,pen:Math.max(2.4,Math.min(4.5,size*.04))});
+ for(let r=0;r<rows;r++){const y=WR.y0+r*rowH;gx.strokeStyle=HP.tone;gx.lineWidth=1;gx.setLineDash([]);gx.globalAlpha=.3;gx.beginPath();gx.moveTo(24,y-asc);gx.lineTo(W-24,y-asc);gx.stroke();
+  gx.globalAlpha=.45;gx.setLineDash([7,7]);gx.beginPath();gx.moveTo(24,y-xH);gx.lineTo(W-24,y-xH);gx.stroke();gx.setLineDash([]);gx.globalAlpha=.75;gx.lineWidth=1.4;gx.beginPath();gx.moveTo(24,y);gx.lineTo(W-24,y);gx.stroke();
+  gx.globalAlpha=.9;gx.fillStyle=HP.tone;gx.font='600 12px system-ui,sans-serif';gx.textBaseline='bottom';gx.textAlign='left';const lab=r===0?'Trace':r===1?'Copy:':'Again';gx.fillText(lab,24,y-asc-4);
+  if(r===1){gx.font=mk(Math.max(18,Math.min(26,size*.3)));gx.fillText(unit,24+40,y-asc-2)}}
+ gx.font=WR.font;gx.textBaseline='alphabetic';gx.fillStyle=HP.tone;gx.globalAlpha=.36;gx.fillText(line,WR.x0,WR.y0);gx.globalAlpha=1}
+function wrUI(){const S=wrSetNow(),st=D.write.style,h=$('#hint'),b=document.createElement('b');$('#wrP').setAttribute('aria-pressed',String(st==='print'));$('#wrC').setAttribute('aria-pressed',String(st==='cursive'));
+ const sel=$('#wrSet');if(sel.dataset.st!==st){sel.innerHTML=WSETS[st].map((x,i)=>`<option value="${i}">${i+1}. ${x.n}</option>`).join('');sel.dataset.st=st}sel.value=String(D.write.set);$('#wrSize').value=String(D.write.size);
+ $('#wrLbl').textContent=`${D.write.unit+1} of ${S.u.length}`;$('#wrPrev').disabled=D.write.unit<=0;$('#wrNext').disabled=D.write.unit>=S.u.length-1;h.textContent='';
+ if(WR&&WR.res){b.textContent=`Trace match ${WR.res.score}. `;h.append(b,`You covered ${WR.res.cov}% of the model, and ${WR.res.stray}% of your marks were off it. Now judge your Copy line against the model: do the letters sit on the baseline, do the small letters stop at the dashed line, and is the slant the same all the way along?`)}
+ else{b.textContent=`${st==='cursive'?'Cursive':'Print'}: ${S.n}. `;h.append(b,S.tip+' Trace the top line, copy it on the second, then write it again without looking up.')}
+ h.hidden=false}
+function wrReset(){Ws=[];whist=[];if(WR)WR.res=null;save();wrDraw();wrUI();renderInk();status()}
+function wrCheck(){if(!WR)return;const sc=.5,tol=Math.max(6,WR.size*.09),yT=WR.y0-WR.asc-8,cw=Math.ceil(W*sc),ch=Math.ceil((WR.asc+WR.desc+16)*sc);
+ const mask=draw=>{const c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d');x.setTransform(sc,0,0,sc,0,-yT*sc);x.lineCap='round';x.lineJoin='round';x.fillStyle='#000';x.strokeStyle='#000';draw(x);return x.getImageData(0,0,cw,ch).data};
+ const model=lw=>x=>{x.font=WR.font;x.textBaseline='alphabetic';if(lw){x.lineWidth=lw;x.strokeText(WR.line,WR.x0,WR.y0)}x.fillText(WR.line,WR.x0,WR.y0)};
+ const ink=lw=>x=>{x.lineWidth=lw;for(const o of Ws){x.beginPath();const P=o.p;x.moveTo(P[0].x,P[0].y);if(P.length===1)x.lineTo(P[0].x+.1,P[0].y);for(let i=1;i<P.length;i++)x.lineTo(P[i].x,P[i].y);x.stroke()}};
+ let M,MF,U,UF;try{M=mask(model(0));MF=mask(model(2*tol));U=mask(ink(2.5));UF=mask(ink(2*tol))}catch(e){flash('Could not score on this device.');return}
+ let m=0,mc=0,u=0,us=0;for(let i=3;i<M.length;i+=4){if(M[i]>60){m++;if(UF[i]>60)mc++}if(U[i]>60){u++;if(MF[i]<=60)us++}}
+ if(!u||!m){flash('Trace the top line first.');return}
+ const cov=mc/m,stray=us/u,score=Math.round(100*cov*(1-.6*stray));if(!(WR.res&&WR.inkAt===Ws.length)){const k=D.write.style+D.write.set,r=D.write.r[k]||(D.write.r[k]={n:0,best:0});r.n++;r.best=Math.max(r.best,score);const dd=day();dd.wr=(dd.wr||0)+1;save()}
+ WR.res={score,cov:Math.round(cov*100),stray:Math.round(stray*100)};WR.inkAt=Ws.length;wrUI();status()}
+
 /* ---------- input ---------- */
 let cur=null,fingerOK=true,sawPen=false;
 function fingerLabel(){$('#fingerBtn').textContent=`Finger drawing: ${fingerOK?'on':'off'}`}
 function addPts(e){const r=K.getBoundingClientRect(),ce=e.getCoalescedEvents?e.getCoalescedEvents():[],list=ce.length?ce:[e];
  for(const ev of list){const x=ev.clientX-r.left,y=ev.clientY-r.top;let p=ev.pointerType==='pen'?(ev.pressure||0):.5;if(ev.pointerType==='pen'&&p<.05)p=.05;
-  if(mode==='hangar'||mode==='lessons'){const mx=(x-T.ox)/T.s,my=(y-T.oy)/T.s;if(cur.erase){eraseAt(mx,my,cur);continue}
+  if(mode==='hangar'||mode==='lessons'||mode==='write'){const mx=(x-T.ox)/T.s,my=(y-T.oy)/T.s;if(cur.erase){eraseAt(mx,my,cur);continue}
    const s=cur.s,last=s.p[s.p.length-1],q={x:mx,y:my,p};if(last&&Math.hypot(q.x-last.x,q.y-last.y)*T.s<.6)continue;s.p.push(q);const pad=s.w*T.s+4,b=cur.bb;b[0]=Math.min(b[0],x-pad);b[1]=Math.min(b[1],y-pad);b[2]=Math.max(b[2],x+pad);b[3]=Math.max(b[3],y+pad);cur.dirty=1}
   else{const last=cur.pts[cur.pts.length-1],q={x,y,p};if(last&&Math.hypot(x-last.x,y-last.y)<.6)continue;cur.pts.push(q);if(last)seg({k:'d',w:2.6},last,q,false)}}
  if(cur&&cur.dirty){cur.dirty=0;liveDraw()}}
@@ -600,9 +665,11 @@ K.addEventListener('pointerdown',e=>{
  act();cur={id:e.pointerId,pts:[]};
  if(mode==='hangar'){cur.erase=tool==='e';if(cur.erase){pushHist();cur.removed=0}else{cur.s={k:tool,w:D.prefs.sz[tool]/T.s,p:[]};cur.bb=[1e9,1e9,-1e9,-1e9]}}
  if(mode==='lessons'){cur.s={k:'f',w:4/T.s,p:[]};cur.bb=[1e9,1e9,-1e9,-1e9]}
+ if(mode==='write'){cur.s={k:'f',w:WR?WR.pen:3,p:[]};cur.bb=[1e9,1e9,-1e9,-1e9]}
  addPts(e)});
 K.addEventListener('pointermove',e=>{if(cur&&e.pointerId===cur.id)addPts(e)});
 function endPtr(e){if(!cur||e.pointerId!==cur.id)return;const c=cur;cur=null;act();
+ if(mode==='write'){if(c.s.p.length){whist.push(Ws.slice());if(whist.length>200)whist.shift();Ws.push(c.s);renderInk();clearL()}return}
  if(mode==='lessons'){if(c.s.p.length){lhist.push(Ls.slice());if(lhist.length>100)lhist.shift();Ls.push(c.s);renderInk();clearL()}return}
  if(mode==='hangar'){if(c.erase){if(!c.removed)hist.pop();else{redo=[];saveH()}}else if(c.s.p.length){pushHist();Hs.push(c.s);redo=[];saveH();renderInk();clearL()}status();return}
  if(c.pts.length<3){if(mode==='boxes')renderInk();else clearK();return}drillStroke(c.pts)}
@@ -612,6 +679,7 @@ for(const ev of ['touchstart','touchmove'])K.addEventListener(ev,e=>e.preventDef
 /* ---------- modes, status, progress ---------- */
 function status(){const td=D.days[dk()],mins=Math.round((td?.secs||0)/60);let t='';
  if(DRILLS.includes(mode)&&set){const n=set.reps.length,l=set.reps[n-1];t=`Rep ${Math.min(n+(phase==='draw'?1:0),REPS[mode])}/${REPS[mode]}`+(l?` · last ${l.s}`:'')+(n?` · avg ${Math.round(mean(set.reps.map(r=>r.s)))}`:'')}
+ else if(mode==='write'){const S=wrSetNow();t=`${D.write.style==='cursive'?'Cursive':'Print'} · ${D.write.unit+1}/${S.u.length}`+(WR&&WR.res?` · match ${WR.res.score}`:'')}
  else if(mode==='lessons'&&LS)t=`Lesson ${D.lessons.i+1} · step ${LS.stage+1}/${LS.stages.length}`+(LS.res?` · match ${LS.res.score}`:'');
  else if(mode==='hangar')t=`Step ${D.prefs.step}/${STEPS.length} · ${Hs.length} strokes`;
  $('#stat').textContent=(t?t+' · ':'')+`${mins} min today`}
@@ -622,11 +690,12 @@ function setMode(m){mode=m;D.prefs.mode=m;save();
  $('#hint').textContent=HINTS[m];$('#hint').hidden=!HINTS[m];
  $('#sum').hidden=true;$('#exp').hidden=true;$('#prog').hidden=m!=='progress';
  for(const c of [G,K,Lc])c.style.visibility=m==='progress'?'hidden':'visible';
- stage.classList.toggle('paper',m==='hangar'||m==='lessons');clearL();cancelAnimationFrame(lsRaf);
+ stage.classList.toggle('paper',m==='hangar'||m==='lessons'||m==='write');clearL();cancelAnimationFrame(lsRaf);
  clearTimeout(fbT);
  if(DRILLS.includes(m)){if(!sets[m]||sets[m].done)startSet();else{set=sets[m];newTarget()}}
  else if(m==='hangar'){stepUI();drawMech();renderInk()}
  else if(m==='lessons'){if(!LS)lsBuild();else{lsLayout();lsUI();lsDraw();renderInk()}}
+ else if(m==='write'){wrDraw();wrUI();renderInk()}
  else renderProg();
  status()}
 function guideLabel(){const k=mode==='boxes'?'gB':'gE';$('#guideBtn').textContent=`Guide: ${D.prefs[k]==='full'?'full':'marks only'}`}
@@ -636,7 +705,7 @@ function renderProg(){const days=[];for(let i=13;i>=0;i--){const d=new Date();d.
  $('#pH').textContent=n?`${n}-day streak`:'Start your streak today';
  $('#kpis').innerHTML=[[n,'day streak'],[Math.round(td.secs/60),'minutes today'],[Math.round(wk/60),'minutes, last 7 days']].map(([x,k])=>`<div class="kpi"><p class="big">${x}</p><span>${k}</span></div>`).join('');
  const hm=Math.round((td.hsecs||0)/60);
- $('#plan').innerHTML=[['10 lines',td.lines.length,10,'lines'],['8 ellipses',td.ellipses.length,8,'ellipses'],['3 boxes',td.boxes.length,3,'boxes'],['Check 2 lesson drawings',td.les||0,2,''],['10 minutes in the Hangar',hm,10,'']].map(([k,x,goal,dr])=>{const ok=x>=goal,a=dr&&td[dr].length?` · avg ${Math.round(mean(td[dr]))}`:'';return`<li><b>${k}</b><span class="${ok?'ok':''}">${ok?'Done':`${Math.min(x,goal)} of ${goal}`}${a}</span></li>`}).join('');
+ $('#plan').innerHTML=[['10 lines',td.lines.length,10,'lines'],['8 ellipses',td.ellipses.length,8,'ellipses'],['3 boxes',td.boxes.length,3,'boxes'],['Check 2 lesson drawings',td.les||0,2,''],['Check 3 handwriting lines',td.wr||0,3,''],['10 minutes in the Hangar',hm,10,'']].map(([k,x,goal,dr])=>{const ok=x>=goal,a=dr&&td[dr].length?` · avg ${Math.round(mean(td[dr]))}`:'';return`<li><b>${k}</b><span class="${ok?'ok':''}">${ok?'Done':`${Math.min(x,goal)} of ${goal}`}${a}</span></li>`}).join('');
  $('#lesRows').innerHTML=LESSONS.map((l,i)=>{const r=D.lessons.r[i];return`<li><b>${i+1}. ${l.t}</b><span class="${r?'ok':''}">${r?`${r.n} checked · best match ${r.best}`:'Not started'}</span></li>`}).join('');
  $('#rows').innerHTML=DRILLS.map(dr=>{const avs=days.map(k=>{const a=D.days[k]?.[dr];return a&&a.length?Math.round(mean(a)):null}),t=avs[13];
   return`<div class="row"><span class="n">${NAMES[dr]}</span><div class="bars">${avs.map((x,i)=>`<i class="${x===null?'e':i===13?'t':''}" style="height:${x===null?3:Math.max(4,x)}%" title="${days[i]}: ${x===null?'none':x}"></i>`).join('')}</div><span class="t">${t===null?'–':t}<small>today</small></span></div>`}).join('')}
@@ -683,8 +752,19 @@ $('#lsCheckBtn').addEventListener('click',lsCheck);
 $('#lsNew').addEventListener('click',lsBuild);
 $('#lsUndo').addEventListener('click',()=>{if(!lhist.length)return;Ls=lhist.pop();renderInk()});
 $('#lsClear').addEventListener('click',()=>{if(!Ls.length)return;lhist.push(Ls.slice());Ls=[];renderInk()});
+const VER=7;$('#ver').textContent='v'+VER;
+$('#wrP').addEventListener('click',()=>{if(D.write.style!=='print'){D.write.style='print';D.write.set=0;D.write.unit=0;wrReset()}});
+$('#wrC').addEventListener('click',()=>{if(D.write.style!=='cursive'){D.write.style='cursive';D.write.set=0;D.write.unit=0;wrReset()}});
+$('#wrSet').addEventListener('change',e=>{D.write.set=+e.target.value;D.write.unit=0;wrReset()});
+$('#wrSize').addEventListener('change',e=>{D.write.size=+e.target.value;wrReset()});
+$('#wrPrev').addEventListener('click',()=>{D.write.unit--;wrReset()});
+$('#wrNext').addEventListener('click',()=>{D.write.unit++;wrReset()});
+$('#wrCheckBtn').addEventListener('click',wrCheck);
+$('#wrUndo').addEventListener('click',()=>{if(!whist.length)return;Ws=whist.pop();renderInk()});
+$('#wrClear').addEventListener('click',()=>{if(!Ws.length)return;whist.push(Ws.slice());Ws=[];renderInk()});
+if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('300 40px "PW Cursive"'),document.fonts.load('300 40px "PW Print"')]).then(()=>{if(mode==='write'){wrDraw();renderInk()}}).catch(()=>{});
 /* ---------- sizing & theme ---------- */
-function redraw(resized){colors();if(DRILLS.includes(mode)){if(resized&&phase==='draw')newTarget();else{drawTarget();renderInk()}}else if(mode==='hangar'){drawMech();renderInk()}else if(mode==='lessons'&&LS){lsLayout();lsDraw();renderInk()}}
+function redraw(resized){colors();if(DRILLS.includes(mode)){if(resized&&phase==='draw')newTarget();else{drawTarget();renderInk()}}else if(mode==='hangar'){drawMech();renderInk()}else if(mode==='lessons'&&LS){lsLayout();lsDraw();renderInk()}else if(mode==='write'){wrDraw();renderInk()}}
 function resize(){const r=stage.getBoundingClientRect();if(Math.round(r.width)===Math.round(W)&&Math.round(r.height)===Math.round(Hh)&&DPR===Math.min(window.devicePixelRatio||1,3))return false;
  DPR=Math.min(window.devicePixelRatio||1,3);W=r.width;Hh=r.height;
  for(const c of [G,K,Lc]){c.width=Math.max(1,Math.round(W*DPR));c.height=Math.max(1,Math.round(Hh*DPR));c.style.width=W+'px';c.style.height=Hh+'px'}
